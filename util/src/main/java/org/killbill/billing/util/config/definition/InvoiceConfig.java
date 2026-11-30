@@ -80,6 +80,16 @@ public interface InvoiceConfig extends LockAwareConfig {
     @Description("Whether internal sanity checks to prevent mis- and double-billing are enabled")
     boolean isSanitySafetyBoundEnabled(@Param("dummy") final InternalTenantContext tenantContext);
 
+    @Config("org.killbill.invoice.immutableCommittedInvoices")
+    @Default("false")
+    @Description("Whether content on committed invoices is immutable")
+    boolean isCommittedInvoiceImmutable();
+
+    @Config("org.killbill.invoice.immutableCommittedInvoices")
+    @Default("false")
+    @Description("Whether content on committed invoices is immutable")
+    boolean isCommittedInvoiceImmutable(@Param("dummy") final InternalTenantContext tenantContext);
+
 
     @Config("org.killbill.invoice.disable.usage.zero.amount")
     @Default("false")
