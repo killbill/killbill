@@ -1288,6 +1288,16 @@ public class TestIntegrationBase extends BeatrixTestSuiteWithEmbeddedDB implemen
         }
 
         @Override
+        public boolean isCommittedInvoiceImmutable() {
+            return defaultInvoiceConfig.isCommittedInvoiceImmutable();
+        }
+
+        @Override
+        public boolean isCommittedInvoiceImmutable(final InternalTenantContext tenantContext) {
+            return defaultInvoiceConfig.isCommittedInvoiceImmutable();
+        }
+
+        @Override
         public boolean isUsageZeroAmountDisabled() {
             return isZeroAmountUsageDisabled;
         }

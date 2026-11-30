@@ -72,6 +72,20 @@ public class MultiTenantInvoiceConfig extends MultiTenantLockAwareConfigBase imp
     }
 
     @Override
+    public boolean isCommittedInvoiceImmutable() {
+        return staticConfig.isCommittedInvoiceImmutable();
+    }
+
+    @Override
+    public boolean isCommittedInvoiceImmutable(final InternalTenantContext tenantContext) {
+        final String result = getStringTenantConfig("isCommittedInvoiceImmutable", tenantContext);
+        if (result != null) {
+            return Boolean.parseBoolean(result);
+        }
+        return isCommittedInvoiceImmutable();
+    }
+
+    @Override
     public boolean isUsageZeroAmountDisabled() {
         return staticConfig.isUsageZeroAmountDisabled();
     }
