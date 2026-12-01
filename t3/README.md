@@ -11,7 +11,7 @@ A jornada verifica o consumo parcial de crédito por uma conta filha, a transfer
 - Implementação dos testes: commit `9a55e67f9f76ffb3b4c5172d08c7288239a54422`.
 - Fork: https://github.com/GuilhermeTerre/killbill/tree/t3-validacao
 - Relatório e matriz: diretório `t3/deliverables`.
-- Vídeo: [LINK DO VÍDEO A INSERIR]. A gravação pelos integrantes e a publicação estão pendentes.
+- Vídeo: https://youtu.be/ZqMHDjWHbEk?si=Bar4lcHfB-qpkFcR. A gravação pelos integrantes e a publicação estão pendentes.
 
 ## Ambiente validado
 
