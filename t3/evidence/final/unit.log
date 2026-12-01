@@ -1,0 +1,158 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ---------------< org.kill-bill.billing:killbill-invoice >---------------
+[INFO] Building killbill-invoice 0.24.22
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- dependency-scope:0.10:check (default) @ killbill-invoice ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- enforcer:3.4.1:enforce (default) @ killbill-invoice ---
+[INFO] Skipping Rule Enforcement.
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ killbill-invoice ---
+[INFO] Copying 29 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ killbill-invoice ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ killbill-invoice ---
+[INFO] Copying 1 resource from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ killbill-invoice ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 81 source files with javac [forked debug deprecation release 11] to target/test-classes
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestTrailingProRation.java:[64,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestTrailingProRation.java:[74,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestTrailingProRation.java:[83,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestTrailingProRation.java:[93,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[44,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[55,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[66,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[77,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[89,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[101,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[113,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[125,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[137,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestLeadingProRation.java:[149,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/template/formatters/TestDefaultInvoiceFormatter.java:[398,89] [deprecation] Integer(int) in Integer has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/template/formatters/TestDefaultInvoiceFormatter.java:[418,89] [deprecation] Integer(int) in Integer has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/GenericProRationTestBase.java:[143,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/GenericProRationTestBase.java:[153,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/GenericProRationTestBase.java:[163,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/GenericProRationTestBase.java:[173,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/GenericProRationTestBase.java:[183,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/GenericProRationTestBase.java:[193,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/generator/TestDefaultInvoiceGenerator.java:[275,56] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/generator/TestDefaultInvoiceGenerator.java:[333,47] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/generator/TestDefaultInvoiceGenerator.java:[515,50] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[44,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[55,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[66,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[77,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[89,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[101,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[113,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[125,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[137,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestLeadingProRation.java:[149,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestProRation.java:[51,70] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestProRation.java:[61,77] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestProRation.java:[74,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/annual/TestProRation.java:[75,60] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[45,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[50,36] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[61,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[64,44] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[75,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[78,36] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[88,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[99,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[144,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[147,40] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[159,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[162,40] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[173,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[186,29] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[201,29] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[213,37] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[216,28] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[228,33] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[230,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[233,28] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestProRation.java:[243,52] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[44,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[55,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[66,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[77,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[89,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[101,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[113,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[125,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[137,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestLeadingProRation.java:[149,30] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[44,43] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[54,43] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[64,51] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[75,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[88,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[90,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[102,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[104,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[116,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[118,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[130,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[132,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestDoubleProRation.java:[144,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[44,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[54,49] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[64,57] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[75,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[88,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[90,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[102,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[104,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[116,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[118,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[130,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[132,48] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/monthly/TestDoubleProRation.java:[144,32] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestTrailingProRation.java:[62,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestTrailingProRation.java:[72,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestTrailingProRation.java:[81,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[WARNING] /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/src/test/java/org/killbill/billing/invoice/proRations/inAdvance/quarterly/TestTrailingProRation.java:[91,54] [deprecation] divide(BigDecimal,int) in BigDecimal has been deprecated
+[INFO] 
+[INFO] --- dependency:3.6.1:analyze-only (default) @ killbill-invoice ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- dependency:3.6.1:analyze-duplicate (default) @ killbill-invoice ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- duplicate-finder:1.5.1:check (default) @ killbill-invoice ---
+[INFO] Skipping duplicate-finder execution!
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ killbill-invoice ---
+[INFO] Tests will run in random order. To reproduce ordering use flag -Dsurefire.runOrder.random.seed=24345988772166
+[INFO] Using auto detected provider org.apache.maven.surefire.testng.TestNGProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+OpenJDK 64-Bit Server VM warning: Ignoring option --illegal-access=permit; support was removed in 17.0
+WARNING: package java.base not in java.base
+[INFO] Running TestSuite
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.696 s -- in TestSuite
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  3.506 s
+[INFO] Finished at: 2026-11-30T21:16:24-03:00
+[INFO] ------------------------------------------------------------------------

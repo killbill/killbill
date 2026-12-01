@@ -1,0 +1,6 @@
+master:beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java:994:        invoiceUserApi.transferChildCreditToParent(childAccount.getId(), callContext);
+master:beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java:1044:        invoiceUserApi.transferChildCreditToParent(childAccount.getId(), callContext);
+master:beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java:1063:        invoiceUserApi.transferChildCreditToParent(account.getId(), callContext);
+master:profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java:782:        accountApi.transferChildCreditToParent(childAccount.getAccountId(), requestOptions);
+master:profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java:799:        accountApi.transferChildCreditToParent(account.getAccountId(), requestOptions);
+master:profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java:810:        accountApi.transferChildCreditToParent(childAccount.getAccountId(), requestOptions);

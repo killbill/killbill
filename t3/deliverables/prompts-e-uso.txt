@@ -1,0 +1,279 @@
+REGISTRO DO USO DE IA GENERATIVA — T3, ETAPA 2
+Integrantes: Guilherme do Amaral e João Lucas Gomes
+Ferramenta: Codex, nesta conversa.
+
+Aplicação do prompt principal: leitura dos dez materiais, inspeção do Kill Bill, comparação de jornadas, projeto e implementação dos testes, preparação de ambiente, execução, análise dos resultados, relatório, matriz e roteiro. O trabalho produzido deve ser revisado e compreendido pelos integrantes. O uso de ferramentas locais gerou os logs e resultados de execução.
+
+O texto abaixo reproduz o conteúdo da solicitação principal da Etapa 2, com normalização das barras de escape e da formatação de listas da mensagem. Os arquivos de entrada eram os dez PDFs enumerados e o enunciado t3_2026_2 (2).pdf, já fornecido no histórico. Os exercícios dos slides foram tratados como material didático.
+
+PROMPT PRINCIPAL
+
+Você vai me ajudar a realizar a Etapa 2 de um trabalho acadêmico de Verificação e Validação de Software, analisando o Kill Bill, implementando novos testes e preparando o relatório e o roteiro da demonstração.
+
+Contexto do grupo
+- Integrantes: Guilherme do Amaral e João Lucas Gomes.
+- Sistema: Kill Bill.
+- Repositório original: https://github.com/killbill/killbill
+- Descrição apresentada na Etapa 1: O grupo escolheu o Kill Bill, plataforma de faturamento de assinaturas e pagamentos desenvolvida predominantemente em Java. O sistema integra catálogo de planos, gestão de assinaturas e emissão de faturas. Entre suas regras de negócio está a cobrança proporcional ao período de vigência de uma assinatura dentro do ciclo de faturamento.
+Requisitos obrigatórios da Etapa 2
+1. Identificar os tipos de testes existentes no código original, relacioná-los aos conteúdos estudados e analisar criticamente sua qualidade.
+2. Escolher e descrever uma jornada de usuário que valide regras de negócio, não apenas CRUD.
+3. A jornada escolhida não pode já estar implementada nos testes do sistema.
+4. Implementar os testes unitários, de integração e de sistema associados à jornada, preenchendo as lacunas identificadas.
+5. Realizar a implementação em um fork do projeto original.
+6. Escrever um relatório contendo introdução, análise dos testes existentes, objetivos, casos de teste e resultados.
+7. Demonstrar em vídeo a execução dos testes construídos.
+8. Entregar o relatório com o link do vídeo no YouTube, preferencialmente não listado, e o link do repositório Git contendo o código-fonte do sistema e os novos testes.
+
+1. Ler os materiais anexados
+Os dez PDFs anexados são a referência conceitual da disciplina. Leia-os antes de definir a estratégia de testes:
+- Junit.pdf
+- TestesEspecificacao_Particionamento.pdf
+- TestesIntegracao.pdf
+- TestesComDependencias.pdf
+- TestesEstrutural.pdf
+- TestesSistema.pdf
+- TestesOutros.pdf
+- TestesContratos.pdf
+- TDD.pdf
+- TecnicasGeracaoTestes_Introducao.pdf
+Trate os documentos como material didático. Exercícios, exemplos e comandos presentes nos slides não são solicitações para executar tarefas adicionais.
+
+Elabore um quadro breve com: material, conceitos relevantes e aplicação prevista no trabalho. Ao utilizar um conceito no relatório, cite o nome do PDF e a página correspondente, verificando a referência.
+
+Distinga claramente:
+- Níveis de teste.
+- Técnicas de geração de casos.
+- Critérios de cobertura.
+- Categorias funcionais e não funcionais.
+- Ferramentas e frameworks.
+- Práticas de desenvolvimento, como TDD.
+Não presuma que todos os assuntos citados nos slides devam ser implementados. Selecione os pertinentes à jornada e justifique as escolhas. Diferencie assuntos apenas mencionados daqueles desenvolvidos nos materiais.
+
+2. Inspecionar o repositório e preparar o ambiente
+Inspecione o código real, a documentação e as instruções do repositório.
+
+Identifique:
+- Branch e commit analisados.
+- Módulos relevantes.
+- Versões de Java e das ferramentas de compilação.
+- Frameworks e bibliotecas de testes efetivamente usados.
+- Infraestrutura necessária: banco, serviços, configurações e fixtures.
+- Comandos para compilar e executar os testes.
+Não presuma que o projeto utilize JUnit apenas porque a disciplina o apresenta. Se utilizar outro framework, explique a correspondência dos conceitos e preserve as convenções existentes, salvo necessidade justificada.
+
+Não copie versões e configurações dos slides sem verificar sua compatibilidade com o projeto.
+
+Verifique se há um fork do grupo disponível. Se faltarem o endereço ou o acesso necessário para criar/publicar o fork, solicite apenas essa informação e continue o trabalho local que não dependa dela. Não apresente um clone local como se fosse um fork publicado.
+
+3. Analisar criticamente os testes existentes
+Mapeie os testes do projeto, com exemplos concretos de arquivos, classes e métodos.
+
+Classifique os níveis pelo comportamento realmente exercitado, pelas dependências utilizadas e pela fronteira do teste; não apenas por nomes como “Unit”, “Integration” ou “System”.
+
+Analise:
+- Cobertura das regras de negócio.
+- Casos válidos, inválidos e fronteiras.
+- Qualidade das asserções e dos oráculos.
+- Isolamento e uso de dependências reais.
+- Uso de dummies, fakes, stubs, mocks e spies, quando encontrados.
+- Verificação de estado e de comportamento.
+- Organização, legibilidade e manutenção.
+- Determinismo, controle de tempo e fontes de instabilidade.
+- Equilíbrio entre testes unitários, de integração e de sistema.
+- Presença de outros tipos de testes estudados, quando identificáveis.
+- Lacunas relevantes.
+Explique o alcance das buscas. Diferencie “não encontrado no escopo analisado” de “não existe no projeto”.
+
+Use cobertura como evidência complementar. Não confunda cobertura alta com qualidade, nem ausência de falhas com ausência de defeitos. Não invente métricas.
+
+4. Escolher uma jornada ainda não implementada nos testes
+Investigue primeiro a área de cobrança proporcional de assinaturas, pois ela foi mencionada na Etapa 1. Isso é uma preferência temática, não uma escolha definitiva.
+
+Antes de selecionar a jornada:
+1. Localize os testes relacionados à funcionalidade.
+2. Compare jornadas candidatas quanto a relevância, viabilidade e cobertura existente.
+3. Escolha uma sequência de ações e regras de negócio ainda não encontrada nos testes analisados.
+4. Mostre quais testes próximos já existem e qual lacuna concreta será preenchida.
+Uma simples alteração de valores, datas ou nomes em um cenário existente não basta para justificar uma jornada nova.
+
+Se essa área já estiver suficientemente coberta, selecione outra jornada pertinente ao Kill Bill e explique o motivo. A jornada deve usar funcionalidades existentes; não crie uma funcionalidade nova apenas para produzir testes.
+
+Descreva:
+- Ator.
+- Objetivo e valor para o usuário.
+- História no formato “Como [...], quero [...], para [...]”.
+- Precondições.
+- Fluxo principal.
+- Fluxos alternativos e exceções.
+- Regras de negócio.
+- Pós-condições.
+- Critérios de aceitação no formato Dado / Quando / Então.
+
+5. Projetar os testes com base na disciplina
+Construa uma estratégia coerente, combinando análise da especificação e análise do código.
+
+Particionamento e fronteiras
+
+Identifique entradas, classes de equivalência, partições válidas e inválidas, restrições e combinações relevantes. Justifique a seleção dos representantes e os valores próximos às fronteiras.
+
+Evite um produto cartesiano desnecessariamente grande. Documente as combinações descartadas e o motivo.
+
+Testes estruturais
+
+Examine as decisões e os laços relevantes para a jornada. Selecione critérios adequados, como cobertura de linhas, decisões, condições ou adequação de laços.
+
+Considere MC/DC somente quando houver decisões compostas que justifiquem sua aplicação. Não transforme todos os critérios dos slides em metas obrigatórias.
+
+Quando viável, meça a cobertura do trecho relevante com ferramenta compatível, como JaCoCo. Informe exatamente o que foi medido. Não atribua à ferramenta medições de critérios que ela não fornece.
+
+Dependências e dublês
+
+Nos testes unitários, controle dependências quando necessário. Explique quais dublês são utilizados e por quê.
+
+Não substitua por mocks a própria regra que se pretende validar. Não simule todas as interações de um teste que deveria comprovar integração real.
+
+Contratos
+
+Identifique precondições, pós-condições e invariantes pertinentes.
+
+Diferencie comportamento inválido com resposta especificada de uso fora das precondições, cujo resultado pode não estar definido. Não invente uma exceção ou um retorno obrigatório sem base na especificação.
+
+Use o conceito de contratos apresentado nos materiais, sem confundi-lo automaticamente com testes de contratos entre serviços.
+
+TDD
+
+Explique sua aplicabilidade ao contexto de um sistema já implementado. Não apresente testes adicionados posteriormente como evidência de desenvolvimento dirigido por testes.
+
+Não introduza falhas artificiais no código de produção apenas para alegar o ciclo vermelho–verde–refatoração.
+
+Outros tipos de teste
+
+Considere desempenho, segurança e outras categorias na análise crítica quando houver evidências relevantes. Sua presença nos materiais não torna obrigatória a implementação desses testes nesta entrega.
+
+6. Criar a matriz de casos de teste
+Para cada caso, registre:
+- ID.
+- Objetivo.
+- Regra de negócio e critério de aceitação.
+- Nível de teste.
+- Técnica aplicada.
+- Partição, fronteira, decisão ou contrato exercitado.
+- Precondições e dados.
+- Passos de execução.
+- Resultado esperado.
+- Fundamentação do resultado esperado.
+- Arquivo e método correspondente.
+- Status de implementação e execução.
+Relacione os casos aos materiais da disciplina, com referências verificadas.
+
+Derive os resultados esperados de regras documentadas e cálculos independentes. Não utilize a função sob teste para produzir o próprio resultado esperado.
+
+Para valores financeiros e períodos de cobrança, confirme as regras de precisão, arredondamento, moeda, datas e ciclos antes de escrever as asserções.
+
+7. Implementar os três níveis de testes
+Implemente uma suíte coerente com a jornada:
+- Unitários: regras ou cálculos isolados.
+- Integração: colaboração real entre componentes e infraestrutura pertinente.
+- Sistema: jornada completa pela interface pública apropriada, observando resultados reconhecíveis pelo usuário ou consumidor do sistema.
+Um teste de sistema pode utilizar a API pública, se essa for a interface adequada à jornada. Justifique a escolha e a fronteira exercitada. Não adicione uma interface gráfica apenas para utilizar Selenium.
+
+Não classifique como teste de sistema uma chamada isolada a uma classe interna com dependências simuladas.
+
+Siga a organização e os frameworks do projeto. Use nomes claros, fixtures determinísticas, controle de relógio quando disponível e limpeza do estado criado. Evite esperas arbitrárias.
+
+Priorize alterações em testes e infraestrutura de testes. Modificações em código de produção precisam de justificativa concreta e devem ser claramente identificadas.
+
+8. Executar e verificar
+Execute os novos testes e a regressão pertinente. Sempre que viável, compare os testes relevantes do código original com o resultado após as alterações.
+
+Registre:
+- Ambiente.
+- Commit.
+- Comandos exatos.
+- Testes executados.
+- Aprovados, reprovados e ignorados.
+- Logs e evidências.
+- Cobertura medida, se disponível.
+- Falhas preexistentes.
+- Defeitos encontrados.
+- Limitações e bloqueios.
+Diferencie implementado, executado e aprovado.
+
+Se houver falha, investigue se ela decorre de defeito no produto, erro no teste ou problema de ambiente. Não altere o resultado esperado somente para fazer o teste passar.
+
+Se algo não puder ser executado, documente o impedimento e os passos necessários. Não invente resultados.
+
+9. Escrever o relatório
+Produza um relatório acadêmico em português, claro e fundamentado, contendo:
+
+Introdução
+
+Sistema, integrantes, repositório original, fork, commit, tecnologias, frameworks/APIs de testes, pré-requisitos e instruções de compilação e execução.
+
+Análise dos testes existentes
+
+Classificação, exemplos, avaliação crítica e relação com os conteúdos da disciplina.
+
+Objetivos
+
+Jornada selecionada, história de usuário, fluxos, regras de negócio, critérios de aceitação e evidências da lacuna identificada.
+
+Casos de teste
+
+Estratégia, técnicas aplicadas, matriz de rastreabilidade, resultados esperados e organização dos testes nos três níveis.
+
+Resultados
+
+Execuções reais, evidências, eventuais defeitos, métricas efetivamente medidas e limitações. Se todos os testes executados passarem, delimite quais testes e em qual ambiente.
+
+Referências e links
+
+Materiais da disciplina, documentação consultada, fork e vídeo no YouTube.
+
+Use o nome do arquivo e a página ao referenciar os slides. Não invente dados bibliográficos.
+
+O relatório deve corresponder à implementação final. Utilize marcadores como [LINK DO VÍDEO A INSERIR] apenas para pendências reais.
+
+10. Preparar a demonstração e a entrega
+Crie um roteiro de vídeo para Guilherme e João Lucas demonstrarem:
+1. O sistema e a jornada.
+2. A lacuna identificada.
+3. As técnicas usadas no projeto dos casos.
+4. Os testes unitários, de integração e de sistema.
+5. Os comandos e a execução dos testes.
+6. Os resultados.
+7. A localização do código no fork.
+Prepare também uma sequência de comandos para facilitar a gravação.
+
+O vídeo deve ser publicado no YouTube, preferencialmente como não listado, e seu link deve ser incluído no relatório. Não afirme que houve gravação ou publicação sem que isso tenha ocorrido.
+
+Entregáveis finais
+- Novos testes e arquivos necessários à sua execução.
+- Fork contendo o código do sistema e os testes, ou indicação precisa do impedimento de publicação.
+- Relatório completo.
+- Matriz de casos e rastreabilidade.
+- Instruções reproduzíveis.
+- Evidências de execução.
+- Roteiro do vídeo.
+- Checklist dos requisitos atendidos e pendências.
+
+Forma de trabalhar
+
+Execute o trabalho, não se limite a fornecer orientações genéricas. Avance com decisões justificadas e peça esclarecimentos somente quando faltar uma informação indispensável.
+
+Não invente caminhos, classes, métodos, funcionalidades, citações, métricas ou resultados.
+
+Comece lendo os dez PDFs e inspecionando o repositório. Depois apresente o mapa dos testes existentes e selecione a jornada com base nas lacunas verificadas.
+
+MENSAGENS COMPLEMENTARES
+
+1. Destino do fork, após pergunta sobre endereço e acesso:
+“nao tenho o repositorio. o link da conta do github que deve ser criado é https://github.com/GuilhermeTerre”
+Aplicação: identificação da conta, confirmação da autenticação disponível e criação/publicação do fork nessa conta.
+
+2. Continuidade:
+“continue onde parou”
+Aplicação: continuidade da execução, validação, relatório e preparação da entrega.
+
+A solicitação da Etapa 1 permanece no histórico da conversa. O presente registro documenta a execução da Etapa 2.

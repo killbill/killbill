@@ -1,0 +1,380 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ---------------< org.kill-bill.billing:killbill-invoice >---------------
+[INFO] Building killbill-invoice 0.24.22
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- dependency-scope:0.10:check (default) @ killbill-invoice ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- enforcer:3.4.1:enforce (default) @ killbill-invoice ---
+[INFO] Skipping Rule Enforcement.
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ killbill-invoice ---
+[INFO] Copying 29 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ killbill-invoice ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ killbill-invoice ---
+[INFO] Copying 1 resource from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ killbill-invoice ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- dependency:3.6.1:analyze-only (default) @ killbill-invoice ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- dependency:3.6.1:analyze-duplicate (default) @ killbill-invoice ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- duplicate-finder:1.5.1:check (default) @ killbill-invoice ---
+[INFO] Skipping duplicate-finder execution!
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ killbill-invoice ---
+[INFO] Tests will run in random order. To reproduce ordering use flag -Dsurefire.runOrder.random.seed=24348489930125
+[INFO] Using auto detected provider org.apache.maven.surefire.testng.TestNGProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+OpenJDK 64-Bit Server VM warning: Ignoring option --illegal-access=permit; support was removed in 17.0
+WARNING: package java.base not in java.base
+[INFO] Running org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration
+2026-12-01T00:16:26.609+0000 [main] INFO org.killbill.clock.ClockMock -             ************      ADJUSTING CLOCK FROM 2026-12-01T00:16:26.000Z to 2026-12-01T00:16:26.000Z     ********************
+2026-12-01T00:16:26.612+0000 [main] WARN org.killbill.billing.platform.config.DefaultKillbillConfigSource - System property java.security.egd has not been set, this may cause some requests to hang because of a lack of entropy. You should probably set it to 'file:/dev/./urandom'
+2026-12-01T00:16:26.615+0000 [main] INFO org.killbill.billing.platform.test.PlatformDBTestingHelper - Using h2 as the embedded database
+2026-12-01T00:16:26.647+0000 [main] INFO org.killbill.commons.embeddeddb.EmbeddedDB - H2 started on http://127.0.0.1:8082. JDBC=jdbc:h2:mem:5ca060a4-97f4-4d67-82c8-11f0af4a156c;MODE=LEGACY;DB_CLOSE_DELAY=-1, Username=45ac491f-19e5-4b08-ba04-1e6fcc61da2f, Password=db8a2759-37d6-473c-93cf-d33a231649c9
+2026-12-01T00:16:26.714+0000 [main] INFO org.killbill.billing.DBTestingHelper - Installing DDL: file:/Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22-tests.jar!/org/killbill/billing/util/ddl_test.sql
+2026-12-01T00:16:26.728+0000 [main] INFO org.killbill.billing.DBTestingHelper - Installing DDL: file:/Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/org/killbill/billing/util/ddl.sql
+2026-12-01T00:16:26.764+0000 [main] INFO org.killbill.billing.DBTestingHelper - Installing DDL: file:/Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-catalog/0.24.22/killbill-catalog-0.24.22.jar!/org/killbill/billing/catalog/ddl.sql
+2026-12-01T00:16:26.770+0000 [main] INFO org.killbill.billing.DBTestingHelper - Installing DDL: file:/Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-account/0.24.22/killbill-account-0.24.22.jar!/org/killbill/billing/account/ddl.sql
+2026-12-01T00:16:26.777+0000 [main] INFO org.killbill.billing.DBTestingHelper - Installing DDL: /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/invoice/target/classes/org/killbill/billing/invoice/ddl.sql
+2026-12-01T00:16:26.796+0000 [main] INFO org.killbill.billing.DBTestingHelper - Installing DDL: file:/Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-usage/0.24.22/killbill-usage-0.24.22.jar!/org/killbill/billing/usage/ddl.sql
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+2026-12-01T00:16:27.222+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [15] for [org.killbill.invoice.maxDailyNumberOfItemsSafetyBound] on [org.killbill.billing.util.config.definition.InvoiceConfig#getMaxDailyNumberOfItemsSafetyBound()]
+2026-12-01T00:16:27.226+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [0s] for [org.killbill.invoice.dryRunNotificationSchedule] on [org.killbill.billing.util.config.definition.InvoiceConfig#getDryRunNotificationSchedule()]
+2026-12-01T00:16:27.227+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [2] for [org.killbill.invoice.readMaxRawUsagePreviousPeriod] on [org.killbill.billing.util.config.definition.InvoiceConfig#getMaxRawUsagePreviousPeriod()]
+2026-12-01T00:16:27.228+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.invoice.emailNotificationsEnabled] on [org.killbill.billing.util.config.definition.InvoiceConfig#isEmailNotificationsEnabled()]
+2026-12-01T00:16:27.228+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.invoice.parkAccountsWithUnknownUsage] on [org.killbill.billing.util.config.definition.InvoiceConfig#shouldParkAccountsWithUnknownUsage()]
+2026-12-01T00:16:27.228+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [true] for [org.killbill.invoice.parkAccountsOnAllExceptions] on [org.killbill.billing.util.config.definition.InvoiceConfig#isParkAccountsOnAllExceptions()]
+2026-12-01T00:16:27.228+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [0] for [org.killbill.invoice.proration.fixed.days] on [org.killbill.billing.util.config.definition.InvoiceConfig#getProrationFixedDays()]
+2026-12-01T00:16:27.228+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [DEFAULT] for [org.killbill.invoice.inArrear.mode] on [org.killbill.billing.util.config.definition.InvoiceConfig#getInArrearMode()]
+2026-12-01T00:16:27.230+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [FIXED] for [org.killbill.invoice.usage.tz.mode] on [org.killbill.billing.util.config.definition.InvoiceConfig#getAccountTzOffsetMode()]
+2026-12-01T00:16:27.230+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [P200Y] for [org.killbill.invoice.maxInvoiceLimit] on [org.killbill.billing.util.config.definition.InvoiceConfig#getMaxInvoiceLimit()]
+2026-12-01T00:16:27.240+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [AGGREGATE] for [org.killbill.invoice.item.result.behavior.mode] on [org.killbill.billing.util.config.definition.InvoiceConfig#getItemResultBehaviorMode()]
+2026-12-01T00:16:27.241+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [] for [org.killbill.invoice.plugin] on [org.killbill.billing.util.config.definition.InvoiceConfig#getInvoicePluginNames()]
+2026-12-01T00:16:27.241+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [36] for [org.killbill.invoice.maxNumberOfMonthsInFuture] on [org.killbill.billing.util.config.definition.InvoiceConfig#getNumberOfMonthsInFuture()]
+2026-12-01T00:16:27.241+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.invoice.disable.usage.zero.amount] on [org.killbill.billing.util.config.definition.InvoiceConfig#isUsageZeroAmountDisabled()]
+2026-12-01T00:16:27.241+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.invoice.usage.missing.lenient] on [org.killbill.billing.util.config.definition.InvoiceConfig#isUsageMissingLenient()]
+2026-12-01T00:16:27.241+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [true] for [org.killbill.invoice.enabled] on [org.killbill.billing.util.config.definition.InvoiceConfig#isInvoicingSystemEnabled()]
+2026-12-01T00:16:27.241+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [23:59:59.999] for [org.killbill.invoice.parent.commit.local.utc.time] on [org.killbill.billing.util.config.definition.InvoiceConfig#getParentAutoCommitUtcTime()]
+2026-12-01T00:16:27.242+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [50] for [org.killbill.invoice.globalLock.retries] on [org.killbill.billing.util.config.definition.InvoiceConfig#getMaxGlobalLockRetries()]
+2026-12-01T00:16:27.242+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [true] for [org.killbill.invoice.sanitySafetyBoundEnabled] on [org.killbill.billing.util.config.definition.InvoiceConfig#isSanitySafetyBoundEnabled()]
+2026-12-01T00:16:27.242+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [30s, 1m, 1m, 3m, 3m, 10m] for [org.killbill.rescheduleIntervalOnLock] on [org.killbill.billing.util.config.definition.LockAwareConfig#getRescheduleIntervalOnLock()]
+2026-12-01T00:16:27.272+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [org/killbill/billing/util/invoice/translation/InvoiceTranslation] for [org.killbill.template.bundlePath] on [org.killbill.billing.util.template.translation.TranslatorConfig#getInvoiceTemplateBundlePath()]
+2026-12-01T00:16:27.273+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning null default value for [org.killbill.template.invoiceFormatterFactoryPluginName] on [org.killbill.billing.util.template.translation.TranslatorConfig#getInvoiceFormatterFactoryPluginName()]
+2026-12-01T00:16:27.273+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [en_US] for [org.killbill.default.locale] on [org.killbill.billing.util.template.translation.TranslatorConfig#getDefaultLocale()]
+2026-12-01T00:16:27.273+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [org/killbill/billing/util/template/translation/CatalogTranslation] for [org.killbill.catalog.bundlePath] on [org.killbill.billing.util.template.translation.TranslatorConfig#getCatalogBundlePath()]
+2026-12-01T00:16:27.273+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [org/killbill/billing/util/invoice/templates/HtmlInvoiceTemplate.mustache] for [org.killbill.template.name] on [org.killbill.billing.util.template.translation.TranslatorConfig#getTemplateName()]
+2026-12-01T00:16:27.274+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [org/killbill/billing/util/email/templates/HtmlInvoiceTemplate.mustache] for [org.killbill.manualPayTemplate.name] on [org.killbill.billing.util.template.translation.TranslatorConfig#getManualPayTemplateName()]
+2026-12-01T00:16:27.282+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [SpyCarAdvanced.xml] for [org.killbill.catalog.uri] on [org.killbill.billing.util.config.definition.CatalogConfig#getCatalogURI()]
+2026-12-01T00:16:27.282+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [1] for [org.killbill.catalog.loader.threads.pool.nb] on [org.killbill.billing.util.config.definition.CatalogConfig#getCatalogThreadNb()]
+2026-12-01T00:16:27.285+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning null default value for [org.killbill.cache.disabled] on [org.killbill.billing.util.config.definition.CacheConfig#getDisabledCaches()]
+2026-12-01T00:16:27.286+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [ehcache.xml] for [org.killbill.cache.config.location] on [org.killbill.billing.util.config.definition.EhCacheConfig#getCacheConfigLocation()]
+2026-12-01T00:16:27.287+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [1] for [org.killbill.cache.config.redis.connectionMinimumIdleSize] on [org.killbill.billing.util.config.definition.RedisCacheConfig#getConnectionMinimumIdleSize()]
+2026-12-01T00:16:27.287+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning null default value for [org.killbill.cache.config.redis.password] on [org.killbill.billing.util.config.definition.RedisCacheConfig#getPassword()]
+2026-12-01T00:16:27.287+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [redis://127.0.0.1:6379] for [org.killbill.cache.config.redis.url] on [org.killbill.billing.util.config.definition.RedisCacheConfig#getUrl()]
+2026-12-01T00:16:27.287+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.cache.config.redis] on [org.killbill.billing.util.config.definition.RedisCacheConfig#isRedisCachingEnabled()]
+2026-12-01T00:16:27.295+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [] for [org.killbill.billing.server.event.post.type.skip] on [org.killbill.billing.util.config.definition.EventConfig#getSkipPostBusEventTypeList()]
+2026-12-01T00:16:27.296+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [] for [org.killbill.billing.server.event.dispatch.type.skip] on [org.killbill.billing.util.config.definition.EventConfig#getSkipDispatchBusEventTypeList()]
+2026-12-01T00:16:27.296+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.billing.server.event.bulk.subscription.aggregate] on [org.killbill.billing.util.config.definition.EventConfig#isAggregateBulkSubscriptionEvents()]
+2026-12-01T00:16:27.390+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.server.exit.on.lifecycle.error] on [org.killbill.billing.lifecycle.config.LifecycleConfig#isServerExitOnLifecycleError()]
+2026-12-01T00:16:27.392+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [1] for [org.killbill.notificationq.${instanceName}.lifecycle.dispatch.nbThreads] on [org.killbill.notificationq.api.NotificationQueueConfig#geNbLifecycleDispatchThreads()]
+2026-12-01T00:16:27.392+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [2] for [org.killbill.notificationq.${instanceName}.lifecycle.complete.nbThreads] on [org.killbill.notificationq.api.NotificationQueueConfig#geNbLifecycleCompleteThreads()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [notifications] for [org.killbill.notificationq.${instanceName}.tableName] on [org.killbill.notificationq.api.NotificationQueueConfig#getTableName()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning value [STICKY_POLLING] for [org.killbill.notificationq.main.queue.mode] on [org.killbill.notificationq.api.NotificationQueueConfig#getPersistentQueueMode()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [10] for [org.killbill.notificationq.${instanceName}.maxReDispatchCount] on [org.killbill.notificationq.api.NotificationQueueConfig#getMaxReDispatchCount()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning value [100] for [org.killbill.notificationq.main.sleep] on [org.killbill.notificationq.api.NotificationQueueConfig#getPollingSleepTimeMs()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [10m] for [org.killbill.notificationq.${instanceName}.reapThreshold] on [org.killbill.notificationq.api.NotificationQueueConfig#getReapThreshold()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [5m] for [org.killbill.notificationq.${instanceName}.claim.time] on [org.killbill.notificationq.api.NotificationQueueConfig#getClaimedTime()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [notifications_history] for [org.killbill.notificationq.${instanceName}.historyTableName] on [org.killbill.notificationq.api.NotificationQueueConfig#getHistoryTableName()]
+2026-12-01T00:16:27.393+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.notificationq.${instanceName}.notification.off] on [org.killbill.notificationq.api.NotificationQueueConfig#isProcessingOff()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning value [1] for [org.killbill.notificationq.main.claimed] on [org.killbill.notificationq.api.NotificationQueueConfig#getMaxEntriesClaimed()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [-1] for [org.killbill.persistent.bus.${instanceName}.inflight.min] on [org.killbill.notificationq.api.NotificationQueueConfig#getMinInFlightEntries()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [-1] for [org.killbill.persistent.bus.${instanceName}.inflight.max] on [org.killbill.notificationq.api.NotificationQueueConfig#getMaxInFlightEntries()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [10] for [org.killbill.notificationq.${instanceName}.notification.nbThreads] on [org.killbill.notificationq.api.NotificationQueueConfig#geMaxDispatchThreads()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [3m] for [org.killbill.notificationq.${instanceName}.reapSchedule] on [org.killbill.notificationq.api.NotificationQueueConfig#getReapSchedule()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.notificationq.${instanceName}.inMemory] on [org.killbill.notificationq.api.NotificationQueueConfig#isInMemory()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [3] for [org.killbill.notificationq.${instanceName}.max.failure.retry] on [org.killbill.notificationq.api.NotificationQueueConfig#getMaxFailureRetries()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [15s] for [org.killbill.notificationq.${instanceName}.shutdownTimeout] on [org.killbill.notificationq.api.NotificationQueueConfig#getShutdownTimeout()]
+2026-12-01T00:16:27.394+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [100] for [org.killbill.notificationq.${instanceName}.queue.capacity] on [org.killbill.notificationq.api.NotificationQueueConfig#getEventQueueCapacity()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [1] for [org.killbill.persistent.bus.${instanceName}.lifecycle.dispatch.nbThreads] on [org.killbill.bus.api.PersistentBusConfig#geNbLifecycleDispatchThreads()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [2] for [org.killbill.persistent.bus.${instanceName}.lifecycle.complete.nbThreads] on [org.killbill.bus.api.PersistentBusConfig#geNbLifecycleCompleteThreads()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [bus_events] for [org.killbill.persistent.bus.${instanceName}.tableName] on [org.killbill.bus.api.PersistentBusConfig#getTableName()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning value [STICKY_POLLING] for [org.killbill.persistent.bus.main.queue.mode] on [org.killbill.bus.api.PersistentBusConfig#getPersistentQueueMode()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [10] for [org.killbill.persistent.bus.${instanceName}.maxReDispatchCount] on [org.killbill.bus.api.PersistentBusConfig#getMaxReDispatchCount()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning value [100] for [org.killbill.persistent.bus.main.sleep] on [org.killbill.bus.api.PersistentBusConfig#getPollingSleepTimeMs()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [10m] for [org.killbill.persistent.bus.${instanceName}.reapThreshold] on [org.killbill.bus.api.PersistentBusConfig#getReapThreshold()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [5m] for [org.killbill.persistent.bus.${instanceName}.claim.time] on [org.killbill.bus.api.PersistentBusConfig#getClaimedTime()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [bus_events_history] for [org.killbill.persistent.bus.${instanceName}.historyTableName] on [org.killbill.bus.api.PersistentBusConfig#getHistoryTableName()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.persistent.bus.${instanceName}.off] on [org.killbill.bus.api.PersistentBusConfig#isProcessingOff()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning value [1] for [org.killbill.persistent.bus.main.claimed] on [org.killbill.bus.api.PersistentBusConfig#getMaxEntriesClaimed()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [1] for [org.killbill.persistent.bus.${instanceName}.inflight.min] on [org.killbill.bus.api.PersistentBusConfig#getMinInFlightEntries()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [100] for [org.killbill.persistent.bus.${instanceName}.inflight.max] on [org.killbill.bus.api.PersistentBusConfig#getMaxInFlightEntries()]
+2026-12-01T00:16:27.397+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning value [1] for [org.killbill.persistent.bus.main.nbThreads] on [org.killbill.bus.api.PersistentBusConfig#geMaxDispatchThreads()]
+2026-12-01T00:16:27.398+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [3m] for [org.killbill.persistent.bus.${instanceName}.reapSchedule] on [org.killbill.bus.api.PersistentBusConfig#getReapSchedule()]
+2026-12-01T00:16:27.398+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [false] for [org.killbill.persistent.bus.${instanceName}.inMemory] on [org.killbill.bus.api.PersistentBusConfig#isInMemory()]
+2026-12-01T00:16:27.398+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [3] for [org.killbill.persistent.bus.${instanceName}.max.failure.retry] on [org.killbill.bus.api.PersistentBusConfig#getMaxFailureRetries()]
+2026-12-01T00:16:27.398+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [15s] for [org.killbill.persistent.bus.${instanceName}.shutdownTimeout] on [org.killbill.bus.api.PersistentBusConfig#getShutdownTimeout()]
+2026-12-01T00:16:27.398+0000 [main] INFO org.skife.config.ConfigurationObjectFactory - Assigning default value [30000] for [org.killbill.persistent.bus.${instanceName}.queue.capacity] on [org.killbill.bus.api.PersistentBusConfig#getEventQueueCapacity()]
+2026-12-01T00:16:27.805+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache account-immutable will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.806+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache account-immutable will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.825+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'account-immutable'
+2026-12-01T00:16:27.825+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-immutable' created in EhcacheManager.
+2026-12-01T00:16:27.828+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-immutable
+2026-12-01T00:16:27.828+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-immutable
+2026-12-01T00:16:27.830+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache account-bcd will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.830+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache account-bcd will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.831+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'account-bcd'
+2026-12-01T00:16:27.831+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-bcd' created in EhcacheManager.
+2026-12-01T00:16:27.831+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-bcd
+2026-12-01T00:16:27.831+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-bcd
+2026-12-01T00:16:27.832+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache record-id will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.832+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache record-id will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.833+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'record-id'
+2026-12-01T00:16:27.833+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'record-id' created in EhcacheManager.
+2026-12-01T00:16:27.833+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=record-id
+2026-12-01T00:16:27.833+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=record-id
+2026-12-01T00:16:27.834+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache account-record-id will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.834+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache account-record-id will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.835+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'account-record-id'
+2026-12-01T00:16:27.835+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-record-id' created in EhcacheManager.
+2026-12-01T00:16:27.835+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-record-id
+2026-12-01T00:16:27.835+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-record-id
+2026-12-01T00:16:27.835+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache tenant-record-id will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.835+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache tenant-record-id will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.836+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'tenant-record-id'
+2026-12-01T00:16:27.836+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-record-id' created in EhcacheManager.
+2026-12-01T00:16:27.836+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-record-id
+2026-12-01T00:16:27.836+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-record-id
+2026-12-01T00:16:27.837+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache object-id will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.837+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache object-id will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.837+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'object-id'
+2026-12-01T00:16:27.837+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'object-id' created in EhcacheManager.
+2026-12-01T00:16:27.837+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=object-id
+2026-12-01T00:16:27.838+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=object-id
+2026-12-01T00:16:27.838+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache tenant-catalog will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.838+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache tenant-catalog will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.839+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'tenant-catalog'
+2026-12-01T00:16:27.839+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-catalog' created in EhcacheManager.
+2026-12-01T00:16:27.839+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-catalog
+2026-12-01T00:16:27.839+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-catalog
+2026-12-01T00:16:27.840+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache tenant-config will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.840+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache tenant-config will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.841+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'tenant-config'
+2026-12-01T00:16:27.841+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-config' created in EhcacheManager.
+2026-12-01T00:16:27.841+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-config
+2026-12-01T00:16:27.841+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-config
+2026-12-01T00:16:27.841+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache tenant-overdue-config will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.841+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache tenant-overdue-config will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.842+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'tenant-overdue-config'
+2026-12-01T00:16:27.842+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-overdue-config' created in EhcacheManager.
+2026-12-01T00:16:27.842+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-overdue-config
+2026-12-01T00:16:27.842+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-overdue-config
+2026-12-01T00:16:27.842+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache tenant-kv will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.842+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache tenant-kv will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.843+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'tenant-kv'
+2026-12-01T00:16:27.843+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-kv' created in EhcacheManager.
+2026-12-01T00:16:27.843+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-kv
+2026-12-01T00:16:27.843+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-kv
+2026-12-01T00:16:27.844+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache tenant will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.844+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache tenant will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.844+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'tenant'
+2026-12-01T00:16:27.844+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant' created in EhcacheManager.
+2026-12-01T00:16:27.844+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant
+2026-12-01T00:16:27.844+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant
+2026-12-01T00:16:27.845+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache overridden-plan will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.845+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache overridden-plan will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.845+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'overridden-plan'
+2026-12-01T00:16:27.845+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'overridden-plan' created in EhcacheManager.
+2026-12-01T00:16:27.846+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=overridden-plan
+2026-12-01T00:16:27.846+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=overridden-plan
+2026-12-01T00:16:27.846+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache tenant-payment-state-machine-config will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.846+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache tenant-payment-state-machine-config will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.847+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'tenant-payment-state-machine-config'
+2026-12-01T00:16:27.847+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-payment-state-machine-config' created in EhcacheManager.
+2026-12-01T00:16:27.847+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-payment-state-machine-config
+2026-12-01T00:16:27.847+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=tenant-payment-state-machine-config
+2026-12-01T00:16:27.847+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache account-id-from-bundle-id will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.847+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache account-id-from-bundle-id will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.848+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'account-id-from-bundle-id'
+2026-12-01T00:16:27.848+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-id-from-bundle-id' created in EhcacheManager.
+2026-12-01T00:16:27.848+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-id-from-bundle-id
+2026-12-01T00:16:27.848+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=account-id-from-bundle-id
+2026-12-01T00:16:27.849+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Configuration of cache bundle-id-from-subscription-id will be supplemented by template defaultCacheConfiguration
+2026-12-01T00:16:27.849+0000 [main] INFO org.ehcache.jsr107.ConfigurationMerger - Cache bundle-id-from-subscription-id will use expiry configuration from template defaultCacheConfiguration
+2026-12-01T00:16:27.849+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Added Ehcache 'bundle-id-from-subscription-id'
+2026-12-01T00:16:27.849+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'bundle-id-from-subscription-id' created in EhcacheManager.
+2026-12-01T00:16:27.849+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheConfiguration,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=bundle-id-from-subscription-id
+2026-12-01T00:16:27.849+0000 [main] INFO org.ehcache.jsr107.Eh107CacheManager - Registering Ehcache MBean javax.cache:type=CacheStatistics,CacheManager=jar.file./Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/m2/org/kill-bill/billing/killbill-util/0.24.22/killbill-util-0.24.22.jar!/ehcache.xml,Cache=bundle-id-from-subscription-id
+2026-12-01T00:16:27.903+0000 [main] INFO org.killbill.billing.lifecycle.glue.PersistentBusProvider - Creating Persistent bus for bus_events
+2026-12-01T00:16:27.922+0000 [main] INFO org.killbill.billing.util.optimizer.BusOptimizerNoop - Feature BusOptimizer is OFF
+2026-12-01T00:16:27.944+0000 [main] INFO org.killbill.billing.invoice.optimizer.InvoiceOptimizerNoop - Feature InvoiceOptimizer is OFF
+2026-12-01T00:16:27.946+0000 [main] INFO org.killbill.xmlloader.XMLLoader - Initializing an object of class org.killbill.billing.catalog.StandaloneCatalog from xml file at: EmptyCatalog.xml
+2026-12-01T00:16:28.039+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.jaxrs.JaxrsService
+2026-12-01T00:16:28.039+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.util.broadcast.BroadcastService
+2026-12-01T00:16:28.039+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.platform.api.OSGIService
+2026-12-01T00:16:28.039+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.entitlement.EntitlementService
+2026-12-01T00:16:28.040+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.payment.api.PaymentService
+2026-12-01T00:16:28.040+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.lifecycle.api.ExternalBusService
+2026-12-01T00:16:28.040+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.subscription.api.SubscriptionBaseService
+2026-12-01T00:16:28.040+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.util.nodes.KillbillNodesService
+2026-12-01T00:16:28.041+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.util.security.api.SecurityService
+2026-12-01T00:16:28.041+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.beatrix.bus.api.BeatrixService
+2026-12-01T00:16:28.041+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.currency.api.CurrencyService
+2026-12-01T00:16:28.042+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.osgi.api.KillbillEventRetriableBusHandlerService
+2026-12-01T00:16:28.042+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.overdue.OverdueService
+2026-12-01T00:16:28.042+0000 [main] WARN org.killbill.billing.lifecycle.DefaultLifecycle - Failed to inject org.killbill.billing.payment.api.PaymentListenerService
+2026-12-01T00:16:28.080+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:28.080+0000 [main] INFO KillbillTestSuite - *** Starting test org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration:transfersOnlyRemainderAndRejectsReplay
+2026-12-01T00:16:28.080+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:28.085+0000 [main] INFO org.killbill.queue.DBBackedQueue - DBBackedQueue-bus_events Initialized  mode=STICKY_POLLING
+2026-12-01T00:16:28.085+0000 [main] INFO org.killbill.queue.DefaultReaper - BusReaper: Starting... reapThresholdMillis=600000, schedulePeriodMillis=180000
+2026-12-01T00:16:28.086+0000 [main] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Starting...
+2026-12-01T00:16:28.086+0000 [bus_events-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-1 [26] starting 
+2026-12-01T00:16:28.086+0000 [bus_events-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-2 [27] starting 
+2026-12-01T00:16:28.087+0000 [bus_events-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Dispatching thread bus_events-lifecycle-dispatcher-th-1 [28] starting 
+2026-12-01T00:16:28.088+0000 [main] INFO org.killbill.queue.DBBackedQueue - DBBackedQueue-notifications Initialized  mode=STICKY_POLLING
+2026-12-01T00:16:28.088+0000 [main] INFO org.killbill.queue.DefaultReaper - NotificationReaper: Starting... reapThresholdMillis=600000, schedulePeriodMillis=180000
+2026-12-01T00:16:28.088+0000 [main] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Starting...
+2026-12-01T00:16:28.088+0000 [notifications-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-1 [30] starting 
+2026-12-01T00:16:28.088+0000 [notifications-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-2 [31] starting 
+2026-12-01T00:16:28.088+0000 [notifications-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Dispatching thread notifications-lifecycle-dispatcher-th-1 [32] starting 
+2026-12-01T00:16:28.089+0000 [main] INFO org.killbill.clock.ClockMock -             ************      ADJUSTING CLOCK FROM 2026-12-01T00:16:28.000Z to 2026-12-01T00:16:28.000Z     ********************
+Loading class `com.mysql.jdbc.Driver'. This is deprecated. The new driver class is `com.mysql.cj.jdbc.Driver'. The driver is automatically registered via the SPI and manual loading of the driver class is generally unnecessary.
+2026-12-01T00:16:28.091+0000 [main] INFO org.killbill.clock.ClockMock -             ************      ADJUSTING CLOCK FROM 2026-12-01T00:16:28.000Z to 2026-01-15T12:00:00.000Z     ********************
+2026-12-01T00:16:28.399+0000 [main] INFO org.killbill.bus.DefaultPersistentBus - Shutting down bus
+2026-12-01T00:16:28.399+0000 [main] INFO org.killbill.queue.DefaultReaper - BusReaper: Shutting down reaper
+2026-12-01T00:16:28.498+0000 [bus_events-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Dispatching thread bus_events-lifecycle-dispatcher-th-1 [28] has exited
+2026-12-01T00:16:28.502+0000 [bus_events-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-1 [26] has exited
+2026-12-01T00:16:28.503+0000 [bus_events-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-2 [27] has exited
+2026-12-01T00:16:28.504+0000 [main] WARN org.killbill.bus.DefaultPersistentBus - Attempting to unregister handler org.killbill.billing.invoice.TestInvoiceNotificationQListener@476a2819 in a non initialized bus
+2026-12-01T00:16:28.504+0000 [main] WARN org.killbill.bus.DefaultPersistentBus - Attempting to unregister handler org.killbill.billing.invoice.InvoiceTagHandler@1da61a29 in a non initialized bus
+2026-12-01T00:16:28.504+0000 [main] WARN org.killbill.billing.invoice.notification.DefaultNextBillingDateNotifier - Timed out while shutting down invoice-service:next-billing-date-queue queue: IN_PROCESSING entries might be left behind
+2026-12-01T00:16:28.504+0000 [main] INFO org.killbill.queue.DefaultReaper - NotificationReaper: Shutting down reaper
+2026-12-01T00:16:28.605+0000 [notifications-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Dispatching thread notifications-lifecycle-dispatcher-th-1 [32] has exited
+2026-12-01T00:16:28.708+0000 [notifications-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-2 [31] has exited
+2026-12-01T00:16:28.708+0000 [notifications-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-1 [30] has exited
+2026-12-01T00:16:28.710+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:28.710+0000 [main] INFO KillbillTestSuite - ***   Ending test org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration:transfersOnlyRemainderAndRejectsReplay SUCCESS (0 s.)
+2026-12-01T00:16:28.710+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:28.711+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:28.711+0000 [main] INFO KillbillTestSuite - *** Starting test org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration:transfersOnlyRemainderAndRejectsReplay
+2026-12-01T00:16:28.711+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:28.715+0000 [main] INFO org.killbill.queue.DBBackedQueue - DBBackedQueue-bus_events Initialized  mode=STICKY_POLLING
+2026-12-01T00:16:28.716+0000 [main] INFO org.killbill.queue.DefaultReaper - BusReaper: Starting... reapThresholdMillis=600000, schedulePeriodMillis=180000
+2026-12-01T00:16:28.717+0000 [main] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Starting...
+2026-12-01T00:16:28.718+0000 [bus_events-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-1 [36] starting 
+2026-12-01T00:16:28.719+0000 [bus_events-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-2 [37] starting 
+2026-12-01T00:16:28.720+0000 [bus_events-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Dispatching thread bus_events-lifecycle-dispatcher-th-1 [38] starting 
+2026-12-01T00:16:28.720+0000 [main] INFO org.killbill.queue.DBBackedQueue - DBBackedQueue-notifications Initialized  mode=STICKY_POLLING
+2026-12-01T00:16:28.720+0000 [main] INFO org.killbill.queue.DefaultReaper - NotificationReaper: Starting... reapThresholdMillis=600000, schedulePeriodMillis=180000
+2026-12-01T00:16:28.721+0000 [main] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Starting...
+2026-12-01T00:16:28.721+0000 [notifications-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-1 [40] starting 
+2026-12-01T00:16:28.721+0000 [notifications-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-2 [41] starting 
+2026-12-01T00:16:28.721+0000 [notifications-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Dispatching thread notifications-lifecycle-dispatcher-th-1 [42] starting 
+2026-12-01T00:16:28.723+0000 [main] INFO org.killbill.clock.ClockMock -             ************      ADJUSTING CLOCK FROM 2026-01-15T12:00:00.000Z to 2026-12-01T00:16:28.000Z     ********************
+2026-12-01T00:16:28.725+0000 [main] INFO org.killbill.clock.ClockMock -             ************      ADJUSTING CLOCK FROM 2026-12-01T00:16:28.000Z to 2026-01-15T12:00:00.000Z     ********************
+2026-12-01T00:16:28.809+0000 [main] INFO org.killbill.bus.DefaultPersistentBus - Shutting down bus
+2026-12-01T00:16:28.809+0000 [main] INFO org.killbill.queue.DefaultReaper - BusReaper: Shutting down reaper
+2026-12-01T00:16:28.821+0000 [bus_events-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Dispatching thread bus_events-lifecycle-dispatcher-th-1 [38] has exited
+2026-12-01T00:16:28.824+0000 [bus_events-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-2 [37] has exited
+2026-12-01T00:16:28.922+0000 [bus_events-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-1 [36] has exited
+2026-12-01T00:16:28.922+0000 [main] WARN org.killbill.bus.DefaultPersistentBus - Attempting to unregister handler org.killbill.billing.invoice.TestInvoiceNotificationQListener@476a2819 in a non initialized bus
+2026-12-01T00:16:28.922+0000 [main] WARN org.killbill.bus.DefaultPersistentBus - Attempting to unregister handler org.killbill.billing.invoice.InvoiceTagHandler@1da61a29 in a non initialized bus
+2026-12-01T00:16:28.922+0000 [main] WARN org.killbill.billing.invoice.notification.DefaultNextBillingDateNotifier - Timed out while shutting down invoice-service:next-billing-date-queue queue: IN_PROCESSING entries might be left behind
+2026-12-01T00:16:28.922+0000 [main] INFO org.killbill.queue.DefaultReaper - NotificationReaper: Shutting down reaper
+2026-12-01T00:16:28.927+0000 [notifications-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Dispatching thread notifications-lifecycle-dispatcher-th-1 [42] has exited
+2026-12-01T00:16:29.030+0000 [notifications-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-1 [40] has exited
+2026-12-01T00:16:29.032+0000 [notifications-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-2 [41] has exited
+2026-12-01T00:16:29.033+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:29.033+0000 [main] INFO KillbillTestSuite - ***   Ending test org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration:transfersOnlyRemainderAndRejectsReplay SUCCESS (0 s.)
+2026-12-01T00:16:29.033+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:29.033+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:29.033+0000 [main] INFO KillbillTestSuite - *** Starting test org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration:transfersOnlyRemainderAndRejectsReplay
+2026-12-01T00:16:29.033+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:29.034+0000 [main] INFO org.killbill.queue.DBBackedQueue - DBBackedQueue-bus_events Initialized  mode=STICKY_POLLING
+2026-12-01T00:16:29.034+0000 [main] INFO org.killbill.queue.DefaultReaper - BusReaper: Starting... reapThresholdMillis=600000, schedulePeriodMillis=180000
+2026-12-01T00:16:29.035+0000 [main] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Starting...
+2026-12-01T00:16:29.035+0000 [bus_events-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-1 [44] starting 
+2026-12-01T00:16:29.035+0000 [bus_events-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-2 [45] starting 
+2026-12-01T00:16:29.035+0000 [bus_events-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Dispatching thread bus_events-lifecycle-dispatcher-th-1 [46] starting 
+2026-12-01T00:16:29.035+0000 [main] INFO org.killbill.queue.DBBackedQueue - DBBackedQueue-notifications Initialized  mode=STICKY_POLLING
+2026-12-01T00:16:29.035+0000 [main] INFO org.killbill.queue.DefaultReaper - NotificationReaper: Starting... reapThresholdMillis=600000, schedulePeriodMillis=180000
+2026-12-01T00:16:29.035+0000 [main] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Starting...
+2026-12-01T00:16:29.035+0000 [notifications-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-1 [48] starting 
+2026-12-01T00:16:29.035+0000 [notifications-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-2 [49] starting 
+2026-12-01T00:16:29.035+0000 [notifications-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Dispatching thread notifications-lifecycle-dispatcher-th-1 [50] starting 
+2026-12-01T00:16:29.035+0000 [main] INFO org.killbill.clock.ClockMock -             ************      ADJUSTING CLOCK FROM 2026-01-15T12:00:00.000Z to 2026-12-01T00:16:29.000Z     ********************
+2026-12-01T00:16:29.036+0000 [main] INFO org.killbill.clock.ClockMock -             ************      ADJUSTING CLOCK FROM 2026-12-01T00:16:29.000Z to 2026-01-15T12:00:00.000Z     ********************
+2026-12-01T00:16:29.080+0000 [main] INFO org.killbill.bus.DefaultPersistentBus - Shutting down bus
+2026-12-01T00:16:29.080+0000 [main] INFO org.killbill.queue.DefaultReaper - BusReaper: Shutting down reaper
+2026-12-01T00:16:29.139+0000 [bus_events-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Dispatching thread bus_events-lifecycle-dispatcher-th-1 [46] has exited
+2026-12-01T00:16:29.140+0000 [bus_events-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-2 [45] has exited
+2026-12-01T00:16:29.244+0000 [bus_events-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - bus_events: Completion thread bus_events-lifecycle-completion-th-1 [44] has exited
+2026-12-01T00:16:29.244+0000 [main] WARN org.killbill.bus.DefaultPersistentBus - Attempting to unregister handler org.killbill.billing.invoice.TestInvoiceNotificationQListener@476a2819 in a non initialized bus
+2026-12-01T00:16:29.244+0000 [main] WARN org.killbill.bus.DefaultPersistentBus - Attempting to unregister handler org.killbill.billing.invoice.InvoiceTagHandler@1da61a29 in a non initialized bus
+2026-12-01T00:16:29.244+0000 [main] WARN org.killbill.billing.invoice.notification.DefaultNextBillingDateNotifier - Timed out while shutting down invoice-service:next-billing-date-queue queue: IN_PROCESSING entries might be left behind
+2026-12-01T00:16:29.244+0000 [main] INFO org.killbill.queue.DefaultReaper - NotificationReaper: Shutting down reaper
+2026-12-01T00:16:29.246+0000 [notifications-lifecycle-dispatcher-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Dispatching thread notifications-lifecycle-dispatcher-th-1 [50] has exited
+2026-12-01T00:16:29.349+0000 [notifications-lifecycle-completion-th-1] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-1 [48] has exited
+2026-12-01T00:16:29.349+0000 [notifications-lifecycle-completion-th-2] INFO org.killbill.queue.DefaultQueueLifecycle - notifications: Completion thread notifications-lifecycle-completion-th-2 [49] has exited
+2026-12-01T00:16:29.349+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:29.349+0000 [main] INFO KillbillTestSuite - ***   Ending test org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration:transfersOnlyRemainderAndRejectsReplay SUCCESS (0 s.)
+2026-12-01T00:16:29.350+0000 [main] INFO KillbillTestSuite - ***************************************************************************************************
+2026-12-01T00:16:29.370+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'record-id'
+2026-12-01T00:16:29.370+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'record-id' removed from EhcacheManager.
+2026-12-01T00:16:29.370+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'tenant-catalog'
+2026-12-01T00:16:29.371+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-catalog' removed from EhcacheManager.
+2026-12-01T00:16:29.371+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'tenant-record-id'
+2026-12-01T00:16:29.371+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-record-id' removed from EhcacheManager.
+2026-12-01T00:16:29.371+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'account-bcd'
+2026-12-01T00:16:29.371+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-bcd' removed from EhcacheManager.
+2026-12-01T00:16:29.371+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'overridden-plan'
+2026-12-01T00:16:29.371+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'overridden-plan' removed from EhcacheManager.
+2026-12-01T00:16:29.371+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'tenant-config'
+2026-12-01T00:16:29.371+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-config' removed from EhcacheManager.
+2026-12-01T00:16:29.371+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'account-record-id'
+2026-12-01T00:16:29.371+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-record-id' removed from EhcacheManager.
+2026-12-01T00:16:29.371+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'account-immutable'
+2026-12-01T00:16:29.371+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-immutable' removed from EhcacheManager.
+2026-12-01T00:16:29.372+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'bundle-id-from-subscription-id'
+2026-12-01T00:16:29.372+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'bundle-id-from-subscription-id' removed from EhcacheManager.
+2026-12-01T00:16:29.372+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'object-id'
+2026-12-01T00:16:29.372+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'object-id' removed from EhcacheManager.
+2026-12-01T00:16:29.372+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'tenant-overdue-config'
+2026-12-01T00:16:29.372+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-overdue-config' removed from EhcacheManager.
+2026-12-01T00:16:29.372+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'tenant'
+2026-12-01T00:16:29.372+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant' removed from EhcacheManager.
+2026-12-01T00:16:29.372+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'tenant-kv'
+2026-12-01T00:16:29.372+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-kv' removed from EhcacheManager.
+2026-12-01T00:16:29.372+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'tenant-payment-state-machine-config'
+2026-12-01T00:16:29.372+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'tenant-payment-state-machine-config' removed from EhcacheManager.
+2026-12-01T00:16:29.372+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Removed Ehcache 'account-id-from-bundle-id'
+2026-12-01T00:16:29.373+0000 [main] INFO org.ehcache.core.EhcacheManager - Cache 'account-id-from-bundle-id' removed from EhcacheManager.
+2026-12-01T00:16:29.375+0000 [main] INFO org.killbill.billing.util.glue.EhcacheLoggingListener - Transitioning Ehcache from 'AVAILABLE' to 'UNINITIALIZED'
+2026-12-01T00:16:29.587+0000 [main] INFO org.killbill.commons.embeddeddb.EmbeddedDB - H2 stopped on http://127.0.0.1:8082. JDBC=jdbc:h2:mem:5ca060a4-97f4-4d67-82c8-11f0af4a156c;MODE=LEGACY;DB_CLOSE_DELAY=-1, Username=45ac491f-19e5-4b08-ba04-1e6fcc61da2f, Password=db8a2759-37d6-473c-93cf-d33a231649c9
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.124 s -- in org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  4.621 s
+[INFO] Finished at: 2026-11-30T21:16:30-03:00
+[INFO] ------------------------------------------------------------------------

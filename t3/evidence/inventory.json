@@ -1,0 +1,21 @@
+{
+  "base_commit": "4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899",
+  "java_test_source_files": 610,
+  "per_module": {
+    "account": 13,
+    "beatrix": 99,
+    "catalog": 63,
+    "entitlement": 21,
+    "invoice": 78,
+    "jaxrs": 25,
+    "junction": 13,
+    "overdue": 22,
+    "payment": 56,
+    "profiles": 54,
+    "subscription": 28,
+    "tenant": 11,
+    "usage": 7,
+    "util": 120
+  },
+  "note": "Arquivos Java sob src/test, inclui fixtures e classes-base. Não é contagem de casos executados."
+}

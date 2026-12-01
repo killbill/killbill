@@ -1,0 +1,50 @@
+[
+  {
+    "execution": "unit",
+    "ignored": "0",
+    "total": "11",
+    "passed": "11",
+    "failed": "0",
+    "skipped": "0"
+  },
+  {
+    "execution": "integration",
+    "ignored": "0",
+    "total": "3",
+    "passed": "3",
+    "failed": "0",
+    "skipped": "0"
+  },
+  {
+    "execution": "system",
+    "ignored": "0",
+    "total": "1",
+    "passed": "1",
+    "failed": "0",
+    "skipped": "0"
+  },
+  {
+    "execution": "regression-invoice",
+    "ignored": "4",
+    "total": "32",
+    "passed": "28",
+    "failed": "0",
+    "skipped": "0"
+  },
+  {
+    "execution": "regression-system",
+    "ignored": "27",
+    "total": "30",
+    "passed": "3",
+    "failed": "0",
+    "skipped": "0"
+  },
+  {
+    "execution": "coverage",
+    "ignored": "0",
+    "total": "14",
+    "passed": "14",
+    "failed": "0",
+    "skipped": "0"
+  }
+]

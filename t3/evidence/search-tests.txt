@@ -1,0 +1,92 @@
+util/src/test/java/org/killbill/billing/util/security/shiro/dao/TestJDBCSessionDaoUnit.java:35:return Mockito.spy(toSpy);
+util/src/test/java/org/killbill/billing/util/security/shiro/realm/TestKillBillJndiLdapRealm.java:58:@Test(groups = "external", enabled = false)
+util/src/test/java/org/killbill/billing/util/security/shiro/realm/TestKillBillOktaRealm.java:35:@Test(groups = "external", enabled = false)
+util/src/test/java/org/killbill/billing/util/security/shiro/realm/TestKillBillAuth0Realm.java:39:@Test(groups = "external", enabled = false)
+util/src/test/java/org/killbill/billing/util/dao/TestDateInvestigation.java:90:@Test(groups = "slow", enabled = false)
+util/src/test/java/org/killbill/billing/util/dao/TestDateInvestigation.java:105:@Test(groups = "slow", enabled = false)
+util/src/test/java/org/killbill/billing/api/TestApiListener.java:90:Thread.sleep(100);
+payment/src/test/java/org/killbill/billing/payment/TestJanitor.java:526:Thread.sleep(1500);
+payment/src/test/java/org/killbill/billing/payment/core/TestPaymentRefresher.java:107:final PaymentRefresher toMock = Mockito.spy(result);
+payment/src/test/java/org/killbill/billing/payment/core/TestPaymentRefresher.java:138:Mockito.verify(refresher, Mockito.times(3))
+payment/src/test/java/org/killbill/billing/payment/core/sm/TestPluginOperation.java:281:Thread.sleep(sleepTimeMillis);
+payment/src/test/java/org/killbill/billing/payment/dispatcher/TestPluginDispatcher.java:63:Thread.sleep(paymentConfig.getPaymentPluginTimeout().getMillis() + 100);
+payment/src/test/java/org/killbill/billing/payment/dao/TestPaymentDao.java:367:Thread.sleep(1000);
+payment/src/test/java/org/killbill/billing/payment/provider/MockPaymentProviderPlugin.java:466:Thread.sleep(makePluginWaitSomeMilliseconds.get());
+junction/src/test/java/org/killbill/billing/junction/plumbing/billing/TestDefaultBillingEventSet.java:52:final BillingEvent spied = Mockito.spy(billingEvent);
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:369:final IDBI dbiSpy = Mockito.spy(dbi);
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:370:final IDBI roDbiSpy = Mockito.spy(roDbi);
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:381:Mockito.verify(dbiSpy, Mockito.times(0)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:382:Mockito.verify(roDbiSpy, Mockito.times(0)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:390:Mockito.verify(dbiSpy, Mockito.times(0)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:391:Mockito.verify(roDbiSpy, Mockito.times(1)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:394:Mockito.verify(dbiSpy, Mockito.times(0)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:395:Mockito.verify(roDbiSpy, Mockito.times(2)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:402:Mockito.verify(dbiSpy, Mockito.times(1)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:403:Mockito.verify(roDbiSpy, Mockito.times(2)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:406:Mockito.verify(dbiSpy, Mockito.times(2)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:407:Mockito.verify(roDbiSpy, Mockito.times(2)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:410:Mockito.verify(dbiSpy, Mockito.times(3)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:411:Mockito.verify(roDbiSpy, Mockito.times(2)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:422:Mockito.verify(dbiSpy, Mockito.times(3)).open();
+subscription/src/test/java/org/killbill/billing/subscription/engine/dao/TestSubscriptionDao.java:423:Mockito.verify(roDbiSpy, Mockito.times(3)).open();
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithAccountBCDUpdate.java:57:this.killbillFeatures = Mockito.spy(KillbillFeatures.class);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:927:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:948:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:955:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:975:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:981:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:997:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:1003:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoiceOptimization.java:1270:Thread.sleep(100);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestLockingFailure.java:245:Thread.sleep(holdLockTimeSec * 1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegration.java:586:@Test(groups = "slow", enabled = false) //TODO_1739 - Test disabled due to behavior change, revisit
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegration.java:1108:Thread.sleep(3000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestCatalogWithEffectiveDateForExistingSubscriptionsCustomConfig.java:130://Thread.sleep(1000 * 3600);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationWithAutoPayOff.java:243:Thread.sleep(2000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java:994:invoiceUserApi.transferChildCreditToParent(childAccount.getId(), callContext);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java:1044:invoiceUserApi.transferChildCreditToParent(childAccount.getId(), callContext);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java:1063:invoiceUserApi.transferChildCreditToParent(account.getId(), callContext);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestCatalogFixedTermExpiry.java:411:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInvoicePlugin.java:1336:final InvoiceItem updatedInvoiceItem = Mockito.spy(invoiceItem);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithBCDUpdate.java:95:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithBCDUpdate.java:159:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithBCDUpdate.java:193:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithBCDUpdate.java:523:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithBCDUpdate.java:528:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInArrearSubscriptions.java:319:@Test(groups = "slow", enabled = false)
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInArrearSubscriptions.java:366:@Test(groups = "slow", enabled = false)
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestWithInArrearSubscriptions.java:422:@Test(groups = "slow", enabled = false)
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/overdue/TestOverdueIntegration.java:289:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/integration/overdue/TestOverdueChildParentRelationship.java:164:Thread.sleep(1000);
+beatrix/src/test/java/org/killbill/billing/beatrix/extbus/TestBeatrixListener.java:81:import static org.mockito.Mockito.verify;
+profiles/killbill/src/test/java/org/killbill/billing/server/filters/TestRequestDataFilter.java:35:final ContainerRequestContext requestContext = Mockito.spy(ContainerRequestContext.class);
+profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java:781:accountApi.transferChildCreditToParent(childAccount.getAccountId(), requestOptions);
+profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java:798:accountApi.transferChildCreditToParent(account.getAccountId(), requestOptions);
+profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java:809:accountApi.transferChildCreditToParent(childAccount.getAccountId(), requestOptions);
+profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestExceptions.java:37:@Test(groups = "slow", enabled=false)
+account/src/test/java/org/killbill/billing/account/dao/TestAccountDao.java:158:@Test(groups = "slow", description = "Test Account DAO: very long numbers", enabled = false)
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestPaymentMethodResource.java:45:import static org.mockito.Mockito.verify;
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestPaymentMethodResource.java:82:return Mockito.spy(toSpy);
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestJaxRsResourceBase.java:63:return Mockito.spy(testJaxRsResourceBase);
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestJaxRsResourceBase.java:127:Mockito.verify(customFieldUserApi, Mockito.times(1)).removeCustomFields(Mockito.anyList(), Mockito.any());
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestJaxRsResourceBase.java:141:Mockito.verify(customFieldUserApi, Mockito.never()).removeCustomFields(Mockito.anyList(), Mockito.any());
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestJaxRsResourceBase.java:155:Mockito.verify(customFieldUserApi, Mockito.times(1)).removeCustomFields(Mockito.anyList(), Mockito.any());
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestJaxRsResourceBase.java:168:Mockito.verify(customFieldUserApi, Mockito.times(1)).removeCustomFields(Mockito.anyList(), Mockito.any());
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestInvoiceResource.java:38:import static org.mockito.Mockito.verify;
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestInvoiceResource.java:73:return Mockito.spy(toSpy);
+jaxrs/src/test/java/org/killbill/billing/jaxrs/resources/TestUsageResource.java:48:return Mockito.spy(result);
+invoice/src/test/java/org/killbill/billing/invoice/dao/TestCBADaoUnit.java:65:final CBADao spied = Mockito.spy(dao);
+invoice/src/test/java/org/killbill/billing/invoice/dao/MockInvoiceDao.java:471:public void transferChildCreditToParent(final Account childAccount, final InternalCallContext context) throws InvoiceApiException {
+invoice/src/test/java/org/killbill/billing/invoice/template/formatters/TestDefaultInvoiceItemFormatter.java:62:@Test(groups = "fast", enabled = false, description = "JDK dependent")
+invoice/src/test/java/org/killbill/billing/invoice/template/formatters/TestDefaultInvoiceItemFormatter.java:71:@Test(groups = "fast", enabled = false, description = "JDK dependent")
+invoice/src/test/java/org/killbill/billing/invoice/template/formatters/TestDefaultInvoiceFormatter.java:164:@Test(groups = "fast", enabled = false, description = "JDK dependent")
+invoice/src/test/java/org/killbill/billing/invoice/template/formatters/TestDefaultInvoiceFormatter.java:194:@Test(groups = "fast", enabled = false, description = "JDK dependent")
+invoice/src/test/java/org/killbill/billing/invoice/template/formatters/TestDefaultInvoiceFormatter.java:224:@Test(groups = "fast", enabled = false, description = "JDK dependent")
+invoice/src/test/java/org/killbill/billing/invoice/generator/TestUsageInvoiceItemGeneratorUnit.java:71:return Mockito.spy(generator);
+invoice/src/test/java/org/killbill/billing/invoice/generator/TestFixedAndRecurringInvoiceItemGenerator.java:1343:final FixedAndRecurringInvoiceItemGenerator spied = Mockito.spy(fixedAndRecurringInvoiceItemGenerator);
+invoice/src/test/java/org/killbill/billing/invoice/generator/TestFixedAndRecurringInvoiceItemGenerator.java:1346:Mockito.verify(spied, Mockito.times(3)).validateSafetyBoundsWithFixedInvoiceItem(Mockito.any(), Mockito.any());
+invoice/src/test/java/org/killbill/billing/invoice/generator/TestFixedAndRecurringInvoiceItemGenerator.java:1347:Mockito.verify(spied, Mockito.never()).validateSafetyBoundsWithRecurringInvoiceItem(Mockito.any(), Mockito.any());
+invoice/src/test/java/org/killbill/billing/invoice/generator/TestFixedAndRecurringInvoiceItemGenerator.java:1408:final FixedAndRecurringInvoiceItemGenerator spied = Mockito.spy(fixedAndRecurringInvoiceItemGenerator);
+invoice/src/test/java/org/killbill/billing/invoice/generator/TestFixedAndRecurringInvoiceItemGenerator.java:1411:Mockito.verify(spied, Mockito.never()).validateSafetyBoundsWithFixedInvoiceItem(Mockito.any(), Mockito.any());
+invoice/src/test/java/org/killbill/billing/invoice/generator/TestFixedAndRecurringInvoiceItemGenerator.java:1412:Mockito.verify(spied, Mockito.times(4)).validateSafetyBoundsWithRecurringInvoiceItem(Mockito.any(), Mockito.any());
+invoice/src/test/java/org/killbill/billing/invoice/api/svcs/TestDefaultInvoiceInternalApiUnit.java:51:return Mockito.spy(toSpy);

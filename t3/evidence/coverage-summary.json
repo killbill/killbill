@@ -1,0 +1,95 @@
+[
+  {
+    "class": "org/killbill/billing/invoice/calculator/InvoiceCalculatorUtils",
+    "method": "computeInvoiceAmountCredited",
+    "counters": [
+      {
+        "type": "INSTRUCTION",
+        "missed": "0",
+        "covered": "35"
+      },
+      {
+        "type": "BRANCH",
+        "missed": "0",
+        "covered": "8"
+      },
+      {
+        "type": "LINE",
+        "missed": "0",
+        "covered": "8"
+      },
+      {
+        "type": "COMPLEXITY",
+        "missed": "0",
+        "covered": "5"
+      },
+      {
+        "type": "METHOD",
+        "missed": "0",
+        "covered": "1"
+      }
+    ]
+  },
+  {
+    "class": "org/killbill/billing/invoice/api/user/DefaultInvoiceUserApi",
+    "method": "getAccountCBA",
+    "counters": [
+      {
+        "type": "INSTRUCTION",
+        "missed": "0",
+        "covered": "16"
+      },
+      {
+        "type": "BRANCH",
+        "missed": "0",
+        "covered": "2"
+      },
+      {
+        "type": "LINE",
+        "missed": "0",
+        "covered": "2"
+      },
+      {
+        "type": "COMPLEXITY",
+        "missed": "0",
+        "covered": "2"
+      },
+      {
+        "type": "METHOD",
+        "missed": "0",
+        "covered": "1"
+      }
+    ]
+  },
+  {
+    "class": "org/killbill/billing/invoice/api/user/DefaultInvoiceUserApi",
+    "method": "transferChildCreditToParent",
+    "counters": [
+      {
+        "type": "INSTRUCTION",
+        "missed": "6",
+        "covered": "54"
+      },
+      {
+        "type": "BRANCH",
+        "missed": "0",
+        "covered": "4"
+      },
+      {
+        "type": "LINE",
+        "missed": "2",
+        "covered": "10"
+      },
+      {
+        "type": "COMPLEXITY",
+        "missed": "0",
+        "covered": "3"
+      },
+      {
+        "type": "METHOD",
+        "missed": "0",
+        "covered": "1"
+      }
+    ]
+  }
+]

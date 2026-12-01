@@ -1,0 +1,62 @@
+[
+  {
+    "path": "invoice/src/test/java/org/killbill/billing/invoice/generator/TestInvoiceDateUtils.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/invoice/src/test/java/org/killbill/billing/invoice/generator/TestInvoiceDateUtils.java"
+  },
+  {
+    "path": "invoice/src/test/java/org/killbill/billing/invoice/dao/TestCBADaoUnit.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/invoice/src/test/java/org/killbill/billing/invoice/dao/TestCBADaoUnit.java"
+  },
+  {
+    "path": "invoice/src/test/java/org/killbill/billing/invoice/dao/TestInvoiceDao.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/invoice/src/test/java/org/killbill/billing/invoice/dao/TestInvoiceDao.java"
+  },
+  {
+    "path": "invoice/src/test/java/org/killbill/billing/invoice/api/user/TestDefaultInvoiceUserApi.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/invoice/src/test/java/org/killbill/billing/invoice/api/user/TestDefaultInvoiceUserApi.java"
+  },
+  {
+    "path": "beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationParentInvoice.java"
+  },
+  {
+    "path": "beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestInvoiceFixedProration.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestInvoiceFixedProration.java"
+  },
+  {
+    "path": "beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationInvoiceWithRepairLogic.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/beatrix/src/test/java/org/killbill/billing/beatrix/integration/TestIntegrationInvoiceWithRepairLogic.java"
+  },
+  {
+    "path": "profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestInvoice.java"
+  },
+  {
+    "path": "profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestCredit.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestCredit.java"
+  },
+  {
+    "path": "profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestSecurity.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestSecurity.java"
+  },
+  {
+    "path": "profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestJaxrsBase.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestJaxrsBase.java"
+  },
+  {
+    "path": "invoice/src/test/java/org/killbill/billing/invoice/dao/MockInvoiceDao.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/invoice/src/test/java/org/killbill/billing/invoice/dao/MockInvoiceDao.java"
+  },
+  {
+    "path": "invoice/src/test/java/org/killbill/billing/invoice/glue/TestInvoiceModule.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/invoice/src/test/java/org/killbill/billing/invoice/glue/TestInvoiceModule.java"
+  },
+  {
+    "path": "invoice/src/test/java/org/killbill/billing/invoice/glue/TestInvoiceModuleWithEmbeddedDb.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/invoice/src/test/java/org/killbill/billing/invoice/glue/TestInvoiceModuleWithEmbeddedDb.java"
+  },
+  {
+    "path": "util/src/test/java/org/killbill/billing/GuicyKillbillTestSuiteWithEmbeddedDB.java",
+    "url": "https://github.com/killbill/killbill/blob/4f3fa45dbb044ed5d65cccebb0beadbc5d1b2899/util/src/test/java/org/killbill/billing/GuicyKillbillTestSuiteWithEmbeddedDB.java"
+  }
+]

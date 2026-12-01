@@ -1,0 +1,15 @@
+[INFO] Scanning for projects...
+[ERROR] [ERROR] Some problems were encountered while processing the POMs:
+[FATAL] Non-resolvable parent POM for org.kill-bill.billing:killbill:0.25.8-SNAPSHOT: The following artifacts could not be resolved: org.kill-bill.billing:killbill-oss-parent:pom:0.147.36 (absent): Could not find artifact org.kill-bill.billing:killbill-oss-parent:pom:0.147.36 in central (https://repo.maven.apache.org/maven2) and 'parent.relativePath' points at wrong local POM @ line 22, column 13
+ @ 
+[ERROR] The build could not read 1 project -> [Help 1]
+[ERROR]   
+[ERROR]   The project org.kill-bill.billing:killbill:0.25.8-SNAPSHOT (/Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/pom.xml) has 1 error
+[ERROR]     Non-resolvable parent POM for org.kill-bill.billing:killbill:0.25.8-SNAPSHOT: The following artifacts could not be resolved: org.kill-bill.billing:killbill-oss-parent:pom:0.147.36 (absent): Could not find artifact org.kill-bill.billing:killbill-oss-parent:pom:0.147.36 in central (https://repo.maven.apache.org/maven2) and 'parent.relativePath' points at wrong local POM @ line 22, column 13 -> [Help 2]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/ProjectBuildingException
+[ERROR] [Help 2] http://cwiki.apache.org/confluence/display/MAVEN/UnresolvableModelException

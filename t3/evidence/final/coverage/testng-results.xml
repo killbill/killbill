@@ -1,0 +1,417 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testng-results ignored="0" total="14" passed="14" failed="0" skipped="0">
+  <reporter-output>
+  </reporter-output>
+  <suite started-at="2026-12-01T00:17:08 GMT" name="Surefire suite" finished-at="2026-12-01T00:17:12 GMT" duration-ms="4091">
+    <groups>
+      <group name="fast">
+        <method signature="TestT3CreditAccountingUnit.absentLedgerHasZeroCredit()[pri:0, instance:org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit@66ea1466]" name="absentLedgerHasZeroCredit" class="org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit"/>
+        <method signature="TestT3CreditAccountingUnit.aggregatesGeneratedAndConsumedCredit(java.lang.String, [Ljava.lang.String;, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit@66ea1466]" name="aggregatesGeneratedAndConsumedCredit" class="org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit"/>
+        <method signature="TestT3CreditTransferUnit.missingParentRejectsBeforeReadingCredit()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" name="missingParentRejectsBeforeReadingCredit" class="org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit"/>
+        <method signature="TestT3CreditTransferUnit.transfersOnlyPositiveAvailableCredit(java.lang.String, java.lang.String, boolean)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" name="transfersOnlyPositiveAvailableCredit" class="org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit"/>
+      </group> <!-- fast -->
+      <group name="slow">
+        <method signature="TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String, java.lang.String, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" name="transfersOnlyRemainderAndRejectsReplay" class="org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration"/>
+      </group> <!-- slow -->
+    </groups>
+    <test started-at="2026-12-01T00:17:08 GMT" name="Surefire test" finished-at="2026-12-01T00:17:12 GMT" duration-ms="4091">
+      <class name="org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit">
+        <test-method signature="missingParentRejectsBeforeReadingCredit()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" started-at="2026-12-01T00:17:12 GMT" name="missingParentRejectsBeforeReadingCredit" finished-at="2026-12-01T00:17:12 GMT" duration-ms="161" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- missingParentRejectsBeforeReadingCredit -->
+        <test-method signature="transfersOnlyPositiveAvailableCredit(java.lang.String, java.lang.String, boolean)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" started-at="2026-12-01T00:17:12 GMT" name="transfersOnlyPositiveAvailableCredit" data-provider="creditPartitions" finished-at="2026-12-01T00:17:12 GMT" duration-ms="3" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U01]]>
+              </value>
+            </param>
+            <param index="1">
+              <value is-null="true"/>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[false]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyPositiveAvailableCredit -->
+        <test-method signature="transfersOnlyPositiveAvailableCredit(java.lang.String, java.lang.String, boolean)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" started-at="2026-12-01T00:17:12 GMT" name="transfersOnlyPositiveAvailableCredit" data-provider="creditPartitions" finished-at="2026-12-01T00:17:12 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U02]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[-0.01]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[false]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyPositiveAvailableCredit -->
+        <test-method signature="transfersOnlyPositiveAvailableCredit(java.lang.String, java.lang.String, boolean)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" started-at="2026-12-01T00:17:12 GMT" name="transfersOnlyPositiveAvailableCredit" data-provider="creditPartitions" finished-at="2026-12-01T00:17:12 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U03]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[0.00]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[false]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyPositiveAvailableCredit -->
+        <test-method signature="transfersOnlyPositiveAvailableCredit(java.lang.String, java.lang.String, boolean)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" started-at="2026-12-01T00:17:12 GMT" name="transfersOnlyPositiveAvailableCredit" data-provider="creditPartitions" finished-at="2026-12-01T00:17:12 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U04]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[0.01]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[true]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyPositiveAvailableCredit -->
+        <test-method signature="transfersOnlyPositiveAvailableCredit(java.lang.String, java.lang.String, boolean)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit@1601e47]" started-at="2026-12-01T00:17:12 GMT" name="transfersOnlyPositiveAvailableCredit" data-provider="creditPartitions" finished-at="2026-12-01T00:17:12 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U05]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[60.00]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[true]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyPositiveAvailableCredit -->
+      </class> <!-- org.killbill.billing.invoice.api.user.TestT3CreditTransferUnit -->
+      <class name="org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit">
+        <test-method signature="absentLedgerHasZeroCredit()[pri:0, instance:org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit@66ea1466]" started-at="2026-12-01T00:17:12 GMT" name="absentLedgerHasZeroCredit" finished-at="2026-12-01T00:17:12 GMT" duration-ms="0" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- absentLedgerHasZeroCredit -->
+        <test-method signature="aggregatesGeneratedAndConsumedCredit(java.lang.String, [Ljava.lang.String;, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit@66ea1466]" started-at="2026-12-01T00:17:12 GMT" name="aggregatesGeneratedAndConsumedCredit" data-provider="ledgerStates" finished-at="2026-12-01T00:17:12 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U07]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[Ljava.lang.String;@692cfa72]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[0.00]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- aggregatesGeneratedAndConsumedCredit -->
+        <test-method signature="aggregatesGeneratedAndConsumedCredit(java.lang.String, [Ljava.lang.String;, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit@66ea1466]" started-at="2026-12-01T00:17:12 GMT" name="aggregatesGeneratedAndConsumedCredit" data-provider="ledgerStates" finished-at="2026-12-01T00:17:12 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U08]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[Ljava.lang.String;@63901bab]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[100.00]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- aggregatesGeneratedAndConsumedCredit -->
+        <test-method signature="aggregatesGeneratedAndConsumedCredit(java.lang.String, [Ljava.lang.String;, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit@66ea1466]" started-at="2026-12-01T00:17:12 GMT" name="aggregatesGeneratedAndConsumedCredit" data-provider="ledgerStates" finished-at="2026-12-01T00:17:12 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U09]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[Ljava.lang.String;@1d49cb96]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[60.00]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- aggregatesGeneratedAndConsumedCredit -->
+        <test-method signature="aggregatesGeneratedAndConsumedCredit(java.lang.String, [Ljava.lang.String;, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit@66ea1466]" started-at="2026-12-01T00:17:12 GMT" name="aggregatesGeneratedAndConsumedCredit" data-provider="ledgerStates" finished-at="2026-12-01T00:17:12 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[U10]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[Ljava.lang.String;@4bf17184]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[0.00]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- aggregatesGeneratedAndConsumedCredit -->
+      </class> <!-- org.killbill.billing.invoice.calculator.TestT3CreditAccountingUnit -->
+      <class name="org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration">
+        <test-method is-config="true" signature="globalBeforeSuite()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:07 GMT" name="globalBeforeSuite" finished-at="2026-12-01T00:17:07 GMT" duration-ms="13" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalBeforeSuite -->
+        <test-method is-config="true" signature="beforeSuite()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:07 GMT" name="beforeSuite" finished-at="2026-12-01T00:17:08 GMT" depends-on-methods="org.killbill.billing.GuicyKillbillTestSuite.globalBeforeSuite" duration-ms="414" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeSuite -->
+        <test-method is-config="true" signature="globalBeforeTest()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:08 GMT" name="globalBeforeTest" finished-at="2026-12-01T00:17:08 GMT" duration-ms="553" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalBeforeTest -->
+        <test-method is-config="true" signature="beforeClass()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:08 GMT" name="beforeClass" finished-at="2026-12-01T00:17:10 GMT" duration-ms="1862" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeClass -->
+        <test-method is-config="true" signature="beforeMethod()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:10 GMT" name="beforeMethod" finished-at="2026-12-01T00:17:10 GMT" duration-ms="17" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethod -->
+        <test-method is-config="true" signature="beforeMethodAlwaysRun(java.lang.reflect.Method)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:10 GMT" name="beforeMethodAlwaysRun" finished-at="2026-12-01T00:17:10 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String,java.lang.String,java.lang.String) throws java.lang.Exception]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethodAlwaysRun -->
+        <test-method signature="transfersOnlyRemainderAndRejectsReplay(java.lang.String, java.lang.String, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:10 GMT" name="transfersOnlyRemainderAndRejectsReplay" data-provider="consumptionBoundaries" finished-at="2026-12-01T00:17:11 GMT" duration-ms="472" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[I01]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[40.00]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[60.00]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyRemainderAndRejectsReplay -->
+        <test-method is-config="true" signature="afterMethod()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="afterMethod" finished-at="2026-12-01T00:17:11 GMT" duration-ms="254" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethod -->
+        <test-method is-config="true" signature="afterMethodAlwaysRun(java.lang.reflect.Method, org.testng.ITestResult)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="afterMethodAlwaysRun" finished-at="2026-12-01T00:17:11 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String,java.lang.String,java.lang.String) throws java.lang.Exception]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[TestResult name=transfersOnlyRemainderAndRejectsReplay status=SUCCESS method=TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String, java.lang.String, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2] output={null}]]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethodAlwaysRun(java.lang.reflect.Method)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="beforeMethodAlwaysRun" finished-at="2026-12-01T00:17:11 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String,java.lang.String,java.lang.String) throws java.lang.Exception]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethod()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="beforeMethod" finished-at="2026-12-01T00:17:11 GMT" duration-ms="9" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethod -->
+        <test-method signature="transfersOnlyRemainderAndRejectsReplay(java.lang.String, java.lang.String, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="transfersOnlyRemainderAndRejectsReplay" data-provider="consumptionBoundaries" finished-at="2026-12-01T00:17:11 GMT" duration-ms="90" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[I02]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[99.99]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[0.01]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyRemainderAndRejectsReplay -->
+        <test-method is-config="true" signature="afterMethod()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="afterMethod" finished-at="2026-12-01T00:17:11 GMT" duration-ms="327" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethod -->
+        <test-method is-config="true" signature="afterMethodAlwaysRun(java.lang.reflect.Method, org.testng.ITestResult)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="afterMethodAlwaysRun" finished-at="2026-12-01T00:17:11 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String,java.lang.String,java.lang.String) throws java.lang.Exception]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[TestResult name=transfersOnlyRemainderAndRejectsReplay status=SUCCESS method=TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String, java.lang.String, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2] output={null}]]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethodAlwaysRun(java.lang.reflect.Method)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="beforeMethodAlwaysRun" finished-at="2026-12-01T00:17:11 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String,java.lang.String,java.lang.String) throws java.lang.Exception]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethod()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="beforeMethod" finished-at="2026-12-01T00:17:11 GMT" duration-ms="5" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethod -->
+        <test-method signature="transfersOnlyRemainderAndRejectsReplay(java.lang.String, java.lang.String, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="transfersOnlyRemainderAndRejectsReplay" data-provider="consumptionBoundaries" finished-at="2026-12-01T00:17:11 GMT" duration-ms="40" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[I03]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[100.00]]>
+              </value>
+            </param>
+            <param index="2">
+              <value>
+                <![CDATA[0.00]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- transfersOnlyRemainderAndRejectsReplay -->
+        <test-method is-config="true" signature="afterMethod()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:11 GMT" name="afterMethod" finished-at="2026-12-01T00:17:12 GMT" duration-ms="269" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethod -->
+        <test-method is-config="true" signature="afterMethodAlwaysRun(java.lang.reflect.Method, org.testng.ITestResult)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:12 GMT" name="afterMethodAlwaysRun" finished-at="2026-12-01T00:17:12 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String,java.lang.String,java.lang.String) throws java.lang.Exception]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[TestResult name=transfersOnlyRemainderAndRejectsReplay status=SUCCESS method=TestT3CreditTransferIntegration.transfersOnlyRemainderAndRejectsReplay(java.lang.String, java.lang.String, java.lang.String)[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2] output={null}]]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethodAlwaysRun -->
+        <test-method is-config="true" signature="globalAfterTest()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:12 GMT" name="globalAfterTest" finished-at="2026-12-01T00:17:12 GMT" duration-ms="0" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalAfterTest -->
+        <test-method is-config="true" signature="afterSuite()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:12 GMT" name="afterSuite" finished-at="2026-12-01T00:17:12 GMT" duration-ms="214" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterSuite -->
+        <test-method is-config="true" signature="globalAfterSuite()[pri:0, instance:org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration@299266e2]" started-at="2026-12-01T00:17:12 GMT" name="globalAfterSuite" finished-at="2026-12-01T00:17:12 GMT" depends-on-methods="org.killbill.billing.GuicyKillbillTestSuiteWithEmbeddedDB.afterSuite" duration-ms="0" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalAfterSuite -->
+      </class> <!-- org.killbill.billing.invoice.api.user.TestT3CreditTransferIntegration -->
+    </test> <!-- Surefire test -->
+  </suite> <!-- Surefire suite -->
+</testng-results>

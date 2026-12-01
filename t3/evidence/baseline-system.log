@@ -1,0 +1,281 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------< org.kill-bill.billing:killbill-profiles-killbill >----------
+[INFO] Building killbill-profiles-killbill 0.24.22
+[INFO]   from pom.xml
+[INFO] --------------------------------[ war ]---------------------------------
+[INFO] 
+[INFO] --- dependency-scope:0.10:check (default) @ killbill-profiles-killbill ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- enforcer:3.4.1:enforce (default) @ killbill-profiles-killbill ---
+[INFO] Skipping Rule Enforcement.
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ killbill-profiles-killbill ---
+[INFO] Copying 7 resources from src/main/resources to target/classes
+[INFO] The encoding used to copy filtered properties files have not been set. This means that the same encoding will be used to copy filtered properties files as when copying other filtered resources. This might not be what you want! Run your build with --debug to see which files might be affected. Read more at https://maven.apache.org/plugins/maven-resources-plugin/examples/filtering-properties-files.html
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ killbill-profiles-killbill ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ killbill-profiles-killbill ---
+[INFO] Copying 18 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ killbill-profiles-killbill ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- dependency:3.6.1:analyze-only (default) @ killbill-profiles-killbill ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- dependency:3.6.1:analyze-duplicate (default) @ killbill-profiles-killbill ---
+[INFO] Skipping plugin execution
+[INFO] 
+[INFO] --- duplicate-finder:1.5.1:check (default) @ killbill-profiles-killbill ---
+[INFO] Checking compile classpath
+[INFO] Checking runtime classpath
+[INFO] Checking test classpath
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ killbill-profiles-killbill ---
+[INFO] Tests will run in random order. To reproduce ordering use flag -Dsurefire.runOrder.random.seed=24171288705958
+[INFO] Using auto detected provider org.apache.maven.surefire.testng.TestNGProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+OpenJDK 64-Bit Server VM warning: Ignoring option --illegal-access=permit; support was removed in 17.0
+WARNING: package java.base not in java.base
+[INFO] Running org.killbill.billing.jaxrs.TestInvoice
+00:13:29,419 |-INFO in ch.qos.logback.classic.LoggerContext[default] - This is logback-classic version 1.3.14
+00:13:29,419 |-INFO in ch.qos.logback.classic.util.ContextInitializer@389b0789 - No custom configurators were discovered as a service.
+00:13:29,419 |-INFO in ch.qos.logback.classic.util.ContextInitializer@389b0789 - Trying to configure with ch.qos.logback.classic.joran.SerializedModelConfigurator
+00:13:29,420 |-INFO in ch.qos.logback.classic.util.ContextInitializer@389b0789 - Constructed configurator of type class ch.qos.logback.classic.joran.SerializedModelConfigurator
+00:13:29,420 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback-test.scmo]
+00:13:29,420 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback.scmo]
+00:13:29,420 |-INFO in ch.qos.logback.classic.util.ContextInitializer@389b0789 - ch.qos.logback.classic.joran.SerializedModelConfigurator.configure() call lasted 0 milliseconds. ExecutionStatus=INVOKE_NEXT_IF_ANY
+00:13:29,420 |-INFO in ch.qos.logback.classic.util.ContextInitializer@389b0789 - Trying to configure with ch.qos.logback.classic.util.DefaultJoranConfigurator
+00:13:29,420 |-INFO in ch.qos.logback.classic.util.ContextInitializer@389b0789 - Constructed configurator of type class ch.qos.logback.classic.util.DefaultJoranConfigurator
+00:13:29,420 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback-test.xml]
+00:13:29,420 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Found resource [logback.xml] at [file:/Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/profiles/killbill/target/classes/logback.xml]
+00:13:29,447 |-INFO in ch.qos.logback.core.joran.action.ConversionRuleAction - registering conversion word maskedMsg with class [org.killbill.billing.server.log.obfuscators.ObfuscatorConverter]
+00:13:29,461 |-WARN in ch.qos.logback.core.model.processor.ImplicitModelHandler - Ignoring unknown property [jmxConfigurator] in [ch.qos.logback.classic.LoggerContext]
+00:13:29,462 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [STDOUT]
+00:13:29,462 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.core.ConsoleAppender]
+00:13:29,463 |-INFO in ch.qos.logback.core.model.processor.ImplicitModelHandler - Assuming default type [ch.qos.logback.classic.encoder.PatternLayoutEncoder] for [encoder] property
+00:13:29,468 |-INFO in ch.qos.logback.classic.pattern.DateConverter@13d9cbf5 - Setting zoneId to "UTC"
+00:13:29,473 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [SIFT-jdbc-sqlonly]
+00:13:29,473 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.classic.sift.SiftingAppender]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [SIFT-jdbc-sqltiming]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.classic.sift.SiftingAppender]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [SIFT-jdbc-audit]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.classic.sift.SiftingAppender]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [SIFT-jdbc-resultset]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.classic.sift.SiftingAppender]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [SIFT-jdbc-resultsettable]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.classic.sift.SiftingAppender]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [SIFT-jdbc-connection]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.classic.sift.SiftingAppender]
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [jdbc.sqlonly] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting additivity of logger [jdbc.sqlonly] to false
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [SIFT-jdbc-sqlonly] to Logger[jdbc.sqlonly]
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [jdbc.sqltiming] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting additivity of logger [jdbc.sqltiming] to false
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [SIFT-jdbc-sqltiming] to Logger[jdbc.sqltiming]
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [jdbc.audit] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting additivity of logger [jdbc.audit] to false
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [SIFT-jdbc-audit] to Logger[jdbc.audit]
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [jdbc.resultset] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting additivity of logger [jdbc.resultset] to false
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [SIFT-jdbc-resultset] to Logger[jdbc.resultset]
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [jdbc.resultsettable] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting additivity of logger [jdbc.resultsettable] to false
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [SIFT-jdbc-resultsettable] to Logger[jdbc.resultsettable]
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [jdbc.connection] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting additivity of logger [jdbc.connection] to false
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [SIFT-jdbc-connection] to Logger[jdbc.connection]
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [org.jooq.Constants] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [com.dmurph] to OFF
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [org.eclipse] to INFO
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [org.killbill.billing.server.updatechecker] to INFO
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [org.killbill.billing.jaxrs.resources] to INFO
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [org.killbill.notificationq] to INFO
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [org.killbill.queue] to INFO
+00:13:29,478 |-INFO in ch.qos.logback.classic.model.processor.RootLoggerModelHandler - Setting level of ROOT logger to INFO
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [STDOUT] to Logger[ROOT]
+00:13:29,478 |-INFO in ch.qos.logback.core.model.processor.DefaultProcessor@478db956 - End of configuration.
+00:13:29,479 |-INFO in ch.qos.logback.classic.joran.JoranConfigurator@6ca18a14 - Registering current configuration as safe fallback point
+00:13:29,479 |-INFO in ch.qos.logback.classic.util.ContextInitializer@389b0789 - ch.qos.logback.classic.util.DefaultJoranConfigurator.configure() call lasted 59 milliseconds. ExecutionStatus=DO_NOT_INVOKE_NEXT_IF_ANY
+
+2026-12-01T00:13:29,511+0000 lvl='INFO', log='ClockMock', th='main', xff='', rId='', tok='', aRId='', tRId='',             ************      ADJUSTING CLOCK FROM 2026-12-01T00:13:29.000Z to 2026-12-01T00:13:29.000Z     ********************
+2026-12-01T00:13:29,515+0000 lvl='WARN', log='DefaultKillbillConfigSource', th='main', xff='', rId='', tok='', aRId='', tRId='', System property java.security.egd has not been set, this may cause some requests to hang because of a lack of entropy. You should probably set it to 'file:/dev/./urandom'
+2026-12-01T00:13:29,519+0000 lvl='INFO', log='PlatformDBTestingHelper', th='main', xff='', rId='', tok='', aRId='', tRId='', Using h2 as the embedded database
+2026-12-01T00:13:50,860+0000 lvl='INFO', log='KillbillTestSuite', th='main', xff='', rId='', tok='', aRId='', tRId='', ***************************************************************************************************
+2026-12-01T00:13:50,860+0000 lvl='INFO', log='KillbillTestSuite', th='main', xff='', rId='', tok='', aRId='', tRId='', *** Starting test org.killbill.billing.jaxrs.TestInvoice:testInvoiceTransferCreditAccountNoCredit
+2026-12-01T00:13:50,860+0000 lvl='INFO', log='KillbillTestSuite', th='main', xff='', rId='', tok='', aRId='', tRId='', ***************************************************************************************************
+2026-12-01T00:13:50,862+0000 lvl='INFO', log='KillbillTestSuite', th='main', xff='', rId='', tok='', aRId='', tRId='', ***************************************************************************************************
+2026-12-01T00:13:50,862+0000 lvl='INFO', log='KillbillTestSuite', th='main', xff='', rId='', tok='', aRId='', tRId='', ***   Ending test org.killbill.billing.jaxrs.TestInvoice:testInvoiceTransferCreditAccountNoCredit CREATED (0 s.)
+2026-12-01T00:13:50,863+0000 lvl='INFO', log='KillbillTestSuite', th='main', xff='', rId='', tok='', aRId='', tRId='', ***************************************************************************************************
+[ERROR] Tests run: 13, Failures: 2, Errors: 0, Skipped: 11, Time elapsed: 21.61 s <<< FAILURE! -- in org.killbill.billing.jaxrs.TestInvoice
+[ERROR] org.killbill.billing.jaxrs.TestInvoice.beforeSuite -- Time elapsed: 0.221 s <<< FAILURE!
+java.io.IOException: org.h2.jdbc.JdbcSQLNonTransientException: IO Exception: "java.net.SocketException: Operation not permitted"; "port: 8082 ssl: false" [90031-220]
+	at org.killbill.commons.embeddeddb.h2.H2EmbeddedDB.start(H2EmbeddedDB.java:90)
+	at org.killbill.billing.platform.test.PlatformDBTestingHelper.start(PlatformDBTestingHelper.java:110)
+	at org.killbill.billing.GuicyKillbillTestSuiteWithEmbeddedDB.beforeSuite(GuicyKillbillTestSuiteWithEmbeddedDB.java:93)
+	at org.killbill.billing.jaxrs.TestJaxrsBase.beforeSuite(TestJaxrsBase.java:362)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:132)
+	at org.testng.internal.MethodInvocationHelper.invokeMethodConsideringTimeout(MethodInvocationHelper.java:61)
+	at org.testng.internal.ConfigInvoker.invokeConfigurationMethod(ConfigInvoker.java:366)
+	at org.testng.internal.ConfigInvoker.invokeConfigurations(ConfigInvoker.java:320)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:327)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:286)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:53)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:96)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1218)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1140)
+	at org.testng.TestNG.runSuites(TestNG.java:1069)
+	at org.testng.TestNG.run(TestNG.java:1037)
+	at org.apache.maven.surefire.testng.TestNGExecutor.run(TestNGExecutor.java:155)
+	at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.executeSingleClass(TestNGDirectoryTestSuite.java:102)
+	at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.execute(TestNGDirectoryTestSuite.java:91)
+	at org.apache.maven.surefire.testng.TestNGProvider.invoke(TestNGProvider.java:137)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+Caused by: org.h2.jdbc.JdbcSQLNonTransientException: IO Exception: "java.net.SocketException: Operation not permitted"; "port: 8082 ssl: false" [90031-220]
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:566)
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:489)
+	at org.h2.message.DbException.get(DbException.java:212)
+	at org.h2.message.DbException.convertIOException(DbException.java:454)
+	at org.h2.util.NetUtils.createServerSocketTry(NetUtils.java:214)
+	at org.h2.util.NetUtils.createServerSocket(NetUtils.java:177)
+	at org.h2.server.web.WebServer.start(WebServer.java:409)
+	at org.h2.tools.Server.start(Server.java:536)
+	at org.killbill.commons.embeddeddb.h2.H2EmbeddedDB.start(H2EmbeddedDB.java:83)
+	... 27 more
+Caused by: java.net.SocketException: Operation not permitted
+	at java.base/sun.nio.ch.Net.bind0(Native Method)
+	at java.base/sun.nio.ch.Net.bind(Net.java:555)
+	at java.base/sun.nio.ch.Net.bind(Net.java:544)
+	at java.base/sun.nio.ch.NioSocketImpl.bind(NioSocketImpl.java:648)
+	at java.base/java.net.ServerSocket.bind(ServerSocket.java:388)
+	at java.base/java.net.ServerSocket.<init>(ServerSocket.java:274)
+	at java.base/java.net.ServerSocket.<init>(ServerSocket.java:167)
+	at org.h2.util.NetUtils.createServerSocketTry(NetUtils.java:207)
+	... 31 more
+
+[ERROR] org.killbill.billing.jaxrs.TestInvoice.globalBeforeTest -- Time elapsed: 21.53 s <<< FAILURE!
+java.lang.IllegalStateException: Could not initialize plugin: interface org.mockito.plugins.MockMaker (alternate: null)
+	at org.mockito.internal.configuration.plugins.PluginLoader$1.invoke(PluginLoader.java:84)
+	at jdk.proxy2/jdk.proxy2.$Proxy13.isTypeMockable(Unknown Source)
+	at org.mockito.internal.util.MockUtil.typeMockabilityOf(MockUtil.java:78)
+	at org.mockito.internal.util.MockCreationValidator.validateType(MockCreationValidator.java:22)
+	at org.mockito.internal.creation.MockSettingsImpl.validatedSettings(MockSettingsImpl.java:274)
+	at org.mockito.internal.creation.MockSettingsImpl.build(MockSettingsImpl.java:235)
+	at org.mockito.internal.MockitoCore.mock(MockitoCore.java:86)
+	at org.mockito.Mockito.mock(Mockito.java:2101)
+	at org.mockito.Mockito.mock(Mockito.java:2074)
+	at org.killbill.billing.GuicyKillbillTestSuite.globalBeforeTest(GuicyKillbillTestSuite.java:258)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:132)
+	at org.testng.internal.MethodInvocationHelper.invokeMethodConsideringTimeout(MethodInvocationHelper.java:61)
+	at org.testng.internal.ConfigInvoker.invokeConfigurationMethod(ConfigInvoker.java:366)
+	at org.testng.internal.ConfigInvoker.invokeConfigurations(ConfigInvoker.java:320)
+	at org.testng.internal.TestMethodWorker.invokeBeforeClassMethods(TestMethodWorker.java:176)
+	at org.testng.internal.TestMethodWorker.run(TestMethodWorker.java:122)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:764)
+	at org.testng.TestRunner.run(TestRunner.java:585)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:384)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:378)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:337)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:286)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:53)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:96)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1218)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1140)
+	at org.testng.TestNG.runSuites(TestNG.java:1069)
+	at org.testng.TestNG.run(TestNG.java:1037)
+	at org.apache.maven.surefire.testng.TestNGExecutor.run(TestNGExecutor.java:155)
+	at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.executeSingleClass(TestNGDirectoryTestSuite.java:102)
+	at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.execute(TestNGDirectoryTestSuite.java:91)
+	at org.apache.maven.surefire.testng.TestNGProvider.invoke(TestNGProvider.java:137)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+Caused by: java.lang.IllegalStateException: Internal problem occurred, please report it. Mockito is unable to load the default implementation of class that is a part of Mockito distribution. Failed to load interface org.mockito.plugins.MockMaker
+	at org.mockito.internal.configuration.plugins.DefaultMockitoPlugins.create(DefaultMockitoPlugins.java:104)
+	at org.mockito.internal.configuration.plugins.DefaultMockitoPlugins.getDefaultPlugin(DefaultMockitoPlugins.java:78)
+	at org.mockito.internal.configuration.plugins.PluginLoader.loadPlugin(PluginLoader.java:75)
+	at org.mockito.internal.configuration.plugins.PluginLoader.loadPlugin(PluginLoader.java:50)
+	at org.mockito.internal.configuration.plugins.PluginRegistry.<init>(PluginRegistry.java:27)
+	at org.mockito.internal.configuration.plugins.Plugins.<clinit>(Plugins.java:22)
+	at org.mockito.internal.MockitoCore.<clinit>(MockitoCore.java:73)
+	at org.mockito.Mockito.<clinit>(Mockito.java:1683)
+	... 32 more
+Caused by: java.lang.reflect.InvocationTargetException
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+	at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+	at org.mockito.internal.configuration.plugins.DefaultMockitoPlugins.create(DefaultMockitoPlugins.java:102)
+	... 39 more
+Caused by: org.mockito.exceptions.base.MockitoInitializationException: 
+Could not initialize inline Byte Buddy mock maker.
+
+It appears as if your JDK does not supply a working agent attachment mechanism.
+Java               : 17
+JVM vendor name    : Amazon.com Inc.
+JVM vendor version : 17.0.13+11-LTS
+JVM name           : OpenJDK 64-Bit Server VM
+JVM version        : 17.0.13+11-LTS
+JVM info           : mixed mode, sharing
+OS name            : Mac OS X
+OS version         : 26.6.2
+
+	at org.mockito.internal.creation.bytebuddy.InlineDelegateByteBuddyMockMaker.<init>(InlineDelegateByteBuddyMockMaker.java:244)
+	at org.mockito.internal.creation.bytebuddy.InlineByteBuddyMockMaker.<init>(InlineByteBuddyMockMaker.java:23)
+	... 45 more
+Caused by: java.lang.IllegalStateException: Could not self-attach to current VM using external process
+	at net.bytebuddy.agent.ByteBuddyAgent.installExternal(ByteBuddyAgent.java:701)
+	at net.bytebuddy.agent.ByteBuddyAgent.install(ByteBuddyAgent.java:631)
+	at net.bytebuddy.agent.ByteBuddyAgent.install(ByteBuddyAgent.java:611)
+	at net.bytebuddy.agent.ByteBuddyAgent.install(ByteBuddyAgent.java:563)
+	at net.bytebuddy.agent.ByteBuddyAgent.install(ByteBuddyAgent.java:540)
+	at org.mockito.internal.creation.bytebuddy.InlineDelegateByteBuddyMockMaker.<clinit>(InlineDelegateByteBuddyMockMaker.java:115)
+	... 46 more
+
+[INFO] 
+[INFO] Results:
+[INFO] 
+[ERROR] Failures: 
+[ERROR]   TestInvoice>TestJaxrsBase.beforeSuite:362->GuicyKillbillTestSuiteWithEmbeddedDB.beforeSuite:93 » IO org.h2.jdbc.JdbcSQLNonTransientException: IO Exception: "java.net.SocketException: Operation not permitted"; "port: 8082 ssl: false" [90031-220]
+[ERROR]   TestInvoice>GuicyKillbillTestSuite.globalBeforeTest:258 » IllegalState Could not initialize plugin: interface org.mockito.plugins.MockMaker (alternate: null)
+[INFO] 
+[ERROR] Tests run: 9, Failures: 2, Errors: 0, Skipped: 7
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  24.756 s
+[INFO] Finished at: 2026-11-30T21:13:50-03:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.2.5:test (default-test) on project killbill-profiles-killbill: There are test failures.
+[ERROR] 
+[ERROR] Please refer to /Users/guilhermesantos/Documents/Codex/2026-11-17/prompt-sele-o-de-reposit-rio/work/killbill/profiles/killbill/target/surefire-reports for the individual test results.
+[ERROR] Please refer to dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

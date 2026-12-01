@@ -1,0 +1,18 @@
+[
+  {
+    "file": "invoice/src/test/java/org/killbill/billing/invoice/api/user/TestT3CreditTransferIntegration.java",
+    "sha256": "6956d62a31066b0aa1b62dcf5be8bbd098126fd1ada204de6af5f913f02e9f29"
+  },
+  {
+    "file": "invoice/src/test/java/org/killbill/billing/invoice/api/user/TestT3CreditTransferUnit.java",
+    "sha256": "6125c021f1a4964354cd23582ae065ef869075206603de39fad42f59a196e8e9"
+  },
+  {
+    "file": "invoice/src/test/java/org/killbill/billing/invoice/calculator/TestT3CreditAccountingUnit.java",
+    "sha256": "facad497185f46d9c961b7514fdba10aa6a216a6b655dbf779c37e5e274ff799"
+  },
+  {
+    "file": "profiles/killbill/src/test/java/org/killbill/billing/jaxrs/TestT3CreditTransferSystem.java",
+    "sha256": "e41134817f46f79c0d784c6ab4f510175df577c943e3da6ec80b9e9353ecd839"
+  }
+]

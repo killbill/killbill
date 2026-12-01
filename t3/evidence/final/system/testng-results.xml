@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testng-results ignored="0" total="1" passed="1" failed="0" skipped="0">
+  <reporter-output>
+  </reporter-output>
+  <suite started-at="2026-12-01T00:16:36 GMT" name="Surefire suite" finished-at="2026-12-01T00:16:39 GMT" duration-ms="3049">
+    <groups>
+      <group name="slow">
+        <method signature="TestT3CreditTransferSystem.consumesTransfersRejectsReplayAndSpendsThroughRest()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" name="consumesTransfersRejectsReplayAndSpendsThroughRest" class="org.killbill.billing.jaxrs.TestT3CreditTransferSystem"/>
+      </group> <!-- slow -->
+    </groups>
+    <test started-at="2026-12-01T00:16:36 GMT" name="Surefire test" finished-at="2026-12-01T00:16:39 GMT" duration-ms="3049">
+      <class name="org.killbill.billing.jaxrs.TestT3CreditTransferSystem">
+        <test-method is-config="true" signature="globalBeforeSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:33 GMT" name="globalBeforeSuite" finished-at="2026-12-01T00:16:33 GMT" duration-ms="6" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalBeforeSuite -->
+        <test-method is-config="true" signature="beforeSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:33 GMT" name="beforeSuite" finished-at="2026-12-01T00:16:36 GMT" depends-on-methods="org.killbill.billing.GuicyKillbillTestSuite.globalBeforeSuite" duration-ms="2905" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeSuite -->
+        <test-method is-config="true" signature="globalBeforeTest()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:36 GMT" name="globalBeforeTest" finished-at="2026-12-01T00:16:36 GMT" duration-ms="33" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalBeforeTest -->
+        <test-method is-config="true" signature="beforeClass()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:36 GMT" name="beforeClass" finished-at="2026-12-01T00:16:36 GMT" duration-ms="11" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeClass -->
+        <test-method is-config="true" signature="beforeMethodAlwaysRun(java.lang.reflect.Method)[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:36 GMT" name="beforeMethodAlwaysRun" finished-at="2026-12-01T00:16:36 GMT" duration-ms="2" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestT3CreditTransferSystem.consumesTransfersRejectsReplayAndSpendsThroughRest() throws java.lang.Exception]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:36 GMT" name="beforeMethod" finished-at="2026-12-01T00:16:37 GMT" duration-ms="1435" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethod -->
+        <test-method signature="consumesTransfersRejectsReplayAndSpendsThroughRest()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:37 GMT" name="consumesTransfersRejectsReplayAndSpendsThroughRest" finished-at="2026-12-01T00:16:39 GMT" duration-ms="1268" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- consumesTransfersRejectsReplayAndSpendsThroughRest -->
+        <test-method is-config="true" signature="afterMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:39 GMT" name="afterMethod" finished-at="2026-12-01T00:16:39 GMT" duration-ms="285" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethod -->
+        <test-method is-config="true" signature="afterMethodAlwaysRun(java.lang.reflect.Method, org.testng.ITestResult)[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:39 GMT" name="afterMethodAlwaysRun" finished-at="2026-12-01T00:16:39 GMT" duration-ms="2" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestT3CreditTransferSystem.consumesTransfersRejectsReplayAndSpendsThroughRest() throws java.lang.Exception]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[TestResult name=consumesTransfersRejectsReplayAndSpendsThroughRest status=SUCCESS method=TestT3CreditTransferSystem.consumesTransfersRejectsReplayAndSpendsThroughRest()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160] output={null}]]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethodAlwaysRun -->
+        <test-method is-config="true" signature="globalAfterTest()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:39 GMT" name="globalAfterTest" finished-at="2026-12-01T00:16:39 GMT" duration-ms="0" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalAfterTest -->
+        <test-method is-config="true" signature="afterSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:39 GMT" name="afterSuite" finished-at="2026-12-01T00:16:40 GMT" duration-ms="846" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterSuite -->
+        <test-method is-config="true" signature="globalAfterSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestT3CreditTransferSystem@1e81f160]" started-at="2026-12-01T00:16:40 GMT" name="globalAfterSuite" finished-at="2026-12-01T00:16:40 GMT" depends-on-methods="org.killbill.billing.jaxrs.TestJaxrsBase.afterSuite" duration-ms="1" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalAfterSuite -->
+      </class> <!-- org.killbill.billing.jaxrs.TestT3CreditTransferSystem -->
+    </test> <!-- Surefire test -->
+  </suite> <!-- Surefire suite -->
+</testng-results>

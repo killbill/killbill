@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testng-results ignored="27" total="30" passed="3" failed="0" skipped="0">
+  <reporter-output>
+  </reporter-output>
+  <suite started-at="2026-12-01T00:16:59 GMT" name="Surefire suite" finished-at="2026-12-01T00:17:04 GMT" duration-ms="5229">
+    <groups>
+      <group name="slow">
+        <method signature="TestInvoice.testInvoiceTransferCreditAccountNoCredit()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" name="testInvoiceTransferCreditAccountNoCredit" class="org.killbill.billing.jaxrs.TestInvoice"/>
+        <method signature="TestInvoice.testInvoiceTransferCreditAccountNoParent()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" name="testInvoiceTransferCreditAccountNoParent" class="org.killbill.billing.jaxrs.TestInvoice"/>
+        <method signature="TestInvoice.testInvoiceTransferCreditToParentAccount()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" name="testInvoiceTransferCreditToParentAccount" class="org.killbill.billing.jaxrs.TestInvoice"/>
+      </group> <!-- slow -->
+    </groups>
+    <test started-at="2026-12-01T00:16:59 GMT" name="Surefire test" finished-at="2026-12-01T00:17:04 GMT" duration-ms="5229">
+      <class name="org.killbill.billing.jaxrs.TestInvoice">
+        <test-method is-config="true" signature="globalBeforeSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:16:56 GMT" name="globalBeforeSuite" finished-at="2026-12-01T00:16:56 GMT" duration-ms="7" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalBeforeSuite -->
+        <test-method is-config="true" signature="beforeSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:16:56 GMT" name="beforeSuite" finished-at="2026-12-01T00:16:59 GMT" depends-on-methods="org.killbill.billing.GuicyKillbillTestSuite.globalBeforeSuite" duration-ms="2942" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeSuite -->
+        <test-method is-config="true" signature="globalBeforeTest()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:16:59 GMT" name="globalBeforeTest" finished-at="2026-12-01T00:16:59 GMT" duration-ms="35" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalBeforeTest -->
+        <test-method is-config="true" signature="beforeClass()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:16:59 GMT" name="beforeClass" finished-at="2026-12-01T00:16:59 GMT" duration-ms="8" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeClass -->
+        <test-method is-config="true" signature="beforeMethodAlwaysRun(java.lang.reflect.Method)[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:16:59 GMT" name="beforeMethodAlwaysRun" finished-at="2026-12-01T00:16:59 GMT" duration-ms="2" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditAccountNoCredit() throws java.lang.Exception]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:16:59 GMT" name="beforeMethod" finished-at="2026-12-01T00:17:00 GMT" duration-ms="1484" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethod -->
+        <test-method signature="testInvoiceTransferCreditAccountNoCredit()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:00 GMT" name="testInvoiceTransferCreditAccountNoCredit" description="Fail to transfer credit from an account without parent account" finished-at="2026-12-01T00:17:01 GMT" duration-ms="338" status="PASS">
+          <exception class="org.killbill.billing.client.KillBillClientException">
+            <message>
+              <![CDATA[Child account 31f022a5-165a-47fb-a2eb-da1d4f7e2985 does not have credit]]>
+            </message>
+            <full-stacktrace>
+              <![CDATA[org.killbill.billing.client.KillBillClientException: Child account 31f022a5-165a-47fb-a2eb-da1d4f7e2985 does not have credit
+at org.killbill.billing.client.KillBillHttpClient.throwExceptionOnResponseError(KillBillHttpClient.java:392)
+at org.killbill.billing.client.KillBillHttpClient.doPrepareRequestInternal(KillBillHttpClient.java:351)
+at org.killbill.billing.client.KillBillHttpClient.doPrepareRequest(KillBillHttpClient.java:298)
+at org.killbill.billing.client.KillBillHttpClient.doPut(KillBillHttpClient.java:226)
+at org.killbill.billing.client.KillBillHttpClient.doPut(KillBillHttpClient.java:221)
+at org.killbill.billing.client.KillBillHttpClient.doPut(KillBillHttpClient.java:217)
+at org.killbill.billing.client.api.gen.AccountApi.transferChildCreditToParent(AccountApi.java:1133)
+at org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditAccountNoCredit(TestInvoice.java:809)
+at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+at org.testng.internal.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:132)
+at org.testng.internal.MethodInvocationHelper$1.runTestMethod(MethodInvocationHelper.java:238)
+at org.killbill.billing.GuicyKillbillTestSuite.run(GuicyKillbillTestSuite.java:210)
+at org.testng.internal.MethodInvocationHelper.invokeHookable(MethodInvocationHelper.java:252)
+at org.testng.internal.TestInvoker.invokeMethod(TestInvoker.java:595)
+at org.testng.internal.TestInvoker.invokeTestMethod(TestInvoker.java:174)
+at org.testng.internal.MethodRunner.runInSequence(MethodRunner.java:46)
+at org.testng.internal.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:822)
+at org.testng.internal.TestInvoker.invokeTestMethods(TestInvoker.java:147)
+at org.testng.internal.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:146)
+at org.testng.internal.TestMethodWorker.run(TestMethodWorker.java:128)
+at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+at org.testng.TestRunner.privateRun(TestRunner.java:764)
+at org.testng.TestRunner.run(TestRunner.java:585)
+at org.testng.SuiteRunner.runTest(SuiteRunner.java:384)
+at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:378)
+at org.testng.SuiteRunner.privateRun(SuiteRunner.java:337)
+at org.testng.SuiteRunner.run(SuiteRunner.java:286)
+at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:53)
+at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:96)
+at org.testng.TestNG.runSuitesSequentially(TestNG.java:1218)
+at org.testng.TestNG.runSuitesLocally(TestNG.java:1140)
+at org.testng.TestNG.runSuites(TestNG.java:1069)
+at org.testng.TestNG.run(TestNG.java:1037)
+at org.apache.maven.surefire.testng.TestNGExecutor.run(TestNGExecutor.java:155)
+at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.executeSingleClass(TestNGDirectoryTestSuite.java:102)
+at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.execute(TestNGDirectoryTestSuite.java:91)
+at org.apache.maven.surefire.testng.TestNGProvider.invoke(TestNGProvider.java:137)
+at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+]]>
+            </full-stacktrace>
+          </exception> <!-- org.killbill.billing.client.KillBillClientException -->
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- testInvoiceTransferCreditAccountNoCredit -->
+        <test-method is-config="true" signature="afterMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:01 GMT" name="afterMethod" finished-at="2026-12-01T00:17:01 GMT" duration-ms="381" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethod -->
+        <test-method is-config="true" signature="afterMethodAlwaysRun(java.lang.reflect.Method, org.testng.ITestResult)[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:01 GMT" name="afterMethodAlwaysRun" finished-at="2026-12-01T00:17:01 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditAccountNoCredit() throws java.lang.Exception]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[TestResult name=testInvoiceTransferCreditAccountNoCredit status=SUCCESS method=TestInvoice.testInvoiceTransferCreditAccountNoCredit()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994] output={null}]]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethodAlwaysRun(java.lang.reflect.Method)[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:01 GMT" name="beforeMethodAlwaysRun" finished-at="2026-12-01T00:17:01 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditAccountNoParent() throws java.lang.Exception]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:01 GMT" name="beforeMethod" finished-at="2026-12-01T00:17:02 GMT" duration-ms="1259" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethod -->
+        <test-method signature="testInvoiceTransferCreditAccountNoParent()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:02 GMT" name="testInvoiceTransferCreditAccountNoParent" description="Fail to transfer credit from an account without parent account" finished-at="2026-12-01T00:17:02 GMT" duration-ms="202" status="PASS">
+          <exception class="org.killbill.billing.client.KillBillClientException">
+            <message>
+              <![CDATA[The Account c1948454-5446-4cc3-b42d-d6ce05b2ba82 does not have a Parent Account associated]]>
+            </message>
+            <full-stacktrace>
+              <![CDATA[org.killbill.billing.client.KillBillClientException: The Account c1948454-5446-4cc3-b42d-d6ce05b2ba82 does not have a Parent Account associated
+at org.killbill.billing.client.KillBillHttpClient.throwExceptionOnResponseError(KillBillHttpClient.java:392)
+at org.killbill.billing.client.KillBillHttpClient.doPrepareRequestInternal(KillBillHttpClient.java:351)
+at org.killbill.billing.client.KillBillHttpClient.doPrepareRequest(KillBillHttpClient.java:298)
+at org.killbill.billing.client.KillBillHttpClient.doPut(KillBillHttpClient.java:226)
+at org.killbill.billing.client.KillBillHttpClient.doPut(KillBillHttpClient.java:221)
+at org.killbill.billing.client.KillBillHttpClient.doPut(KillBillHttpClient.java:217)
+at org.killbill.billing.client.api.gen.AccountApi.transferChildCreditToParent(AccountApi.java:1133)
+at org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditAccountNoParent(TestInvoice.java:798)
+at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+at org.testng.internal.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:132)
+at org.testng.internal.MethodInvocationHelper$1.runTestMethod(MethodInvocationHelper.java:238)
+at org.killbill.billing.GuicyKillbillTestSuite.run(GuicyKillbillTestSuite.java:210)
+at org.testng.internal.MethodInvocationHelper.invokeHookable(MethodInvocationHelper.java:252)
+at org.testng.internal.TestInvoker.invokeMethod(TestInvoker.java:595)
+at org.testng.internal.TestInvoker.invokeTestMethod(TestInvoker.java:174)
+at org.testng.internal.MethodRunner.runInSequence(MethodRunner.java:46)
+at org.testng.internal.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:822)
+at org.testng.internal.TestInvoker.invokeTestMethods(TestInvoker.java:147)
+at org.testng.internal.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:146)
+at org.testng.internal.TestMethodWorker.run(TestMethodWorker.java:128)
+at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+at org.testng.TestRunner.privateRun(TestRunner.java:764)
+at org.testng.TestRunner.run(TestRunner.java:585)
+at org.testng.SuiteRunner.runTest(SuiteRunner.java:384)
+at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:378)
+at org.testng.SuiteRunner.privateRun(SuiteRunner.java:337)
+at org.testng.SuiteRunner.run(SuiteRunner.java:286)
+at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:53)
+at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:96)
+at org.testng.TestNG.runSuitesSequentially(TestNG.java:1218)
+at org.testng.TestNG.runSuitesLocally(TestNG.java:1140)
+at org.testng.TestNG.runSuites(TestNG.java:1069)
+at org.testng.TestNG.run(TestNG.java:1037)
+at org.apache.maven.surefire.testng.TestNGExecutor.run(TestNGExecutor.java:155)
+at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.executeSingleClass(TestNGDirectoryTestSuite.java:102)
+at org.apache.maven.surefire.testng.TestNGDirectoryTestSuite.execute(TestNGDirectoryTestSuite.java:91)
+at org.apache.maven.surefire.testng.TestNGProvider.invoke(TestNGProvider.java:137)
+at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+]]>
+            </full-stacktrace>
+          </exception> <!-- org.killbill.billing.client.KillBillClientException -->
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- testInvoiceTransferCreditAccountNoParent -->
+        <test-method is-config="true" signature="afterMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:02 GMT" name="afterMethod" finished-at="2026-12-01T00:17:03 GMT" duration-ms="305" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethod -->
+        <test-method is-config="true" signature="afterMethodAlwaysRun(java.lang.reflect.Method, org.testng.ITestResult)[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:03 GMT" name="afterMethodAlwaysRun" finished-at="2026-12-01T00:17:03 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditAccountNoParent() throws java.lang.Exception]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[TestResult name=testInvoiceTransferCreditAccountNoParent status=SUCCESS method=TestInvoice.testInvoiceTransferCreditAccountNoParent()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994] output={null}]]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethodAlwaysRun -->
+        <test-method is-config="true" signature="beforeMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:03 GMT" name="beforeMethod" finished-at="2026-12-01T00:17:03 GMT" duration-ms="430" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethod -->
+        <test-method is-config="true" signature="beforeMethodAlwaysRun(java.lang.reflect.Method)[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:03 GMT" name="beforeMethodAlwaysRun" finished-at="2026-12-01T00:17:03 GMT" duration-ms="0" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditToParentAccount() throws java.lang.Exception]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- beforeMethodAlwaysRun -->
+        <test-method signature="testInvoiceTransferCreditToParentAccount()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:03 GMT" name="testInvoiceTransferCreditToParentAccount" description="Can transfer credit to parent account" finished-at="2026-12-01T00:17:04 GMT" duration-ms="610" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- testInvoiceTransferCreditToParentAccount -->
+        <test-method is-config="true" signature="afterMethod()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:04 GMT" name="afterMethod" finished-at="2026-12-01T00:17:04 GMT" duration-ms="159" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethod -->
+        <test-method is-config="true" signature="afterMethodAlwaysRun(java.lang.reflect.Method, org.testng.ITestResult)[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:04 GMT" name="afterMethodAlwaysRun" finished-at="2026-12-01T00:17:04 GMT" duration-ms="1" status="PASS">
+          <params>
+            <param index="0">
+              <value>
+                <![CDATA[public void org.killbill.billing.jaxrs.TestInvoice.testInvoiceTransferCreditToParentAccount() throws java.lang.Exception]]>
+              </value>
+            </param>
+            <param index="1">
+              <value>
+                <![CDATA[[TestResult name=testInvoiceTransferCreditToParentAccount status=SUCCESS method=TestInvoice.testInvoiceTransferCreditToParentAccount()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994] output={null}]]]>
+              </value>
+            </param>
+          </params>
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterMethodAlwaysRun -->
+        <test-method is-config="true" signature="globalAfterTest()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:04 GMT" name="globalAfterTest" finished-at="2026-12-01T00:17:04 GMT" duration-ms="0" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalAfterTest -->
+        <test-method is-config="true" signature="afterSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:04 GMT" name="afterSuite" finished-at="2026-12-01T00:17:05 GMT" duration-ms="771" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- afterSuite -->
+        <test-method is-config="true" signature="globalAfterSuite()[pri:0, instance:org.killbill.billing.jaxrs.TestInvoice@57576994]" started-at="2026-12-01T00:17:05 GMT" name="globalAfterSuite" finished-at="2026-12-01T00:17:05 GMT" depends-on-methods="org.killbill.billing.jaxrs.TestJaxrsBase.afterSuite" duration-ms="0" status="PASS">
+          <reporter-output>
+          </reporter-output>
+        </test-method> <!-- globalAfterSuite -->
+      </class> <!-- org.killbill.billing.jaxrs.TestInvoice -->
+    </test> <!-- Surefire test -->
+  </suite> <!-- Surefire suite -->
+</testng-results>
