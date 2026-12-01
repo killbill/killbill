@@ -228,3 +228,6 @@ tmtags
 logs/
 .logs
 util/sql
+
+# Generated T3 execution files
+t3/execution/
