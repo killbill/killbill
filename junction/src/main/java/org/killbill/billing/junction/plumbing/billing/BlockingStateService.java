@@ -28,8 +28,12 @@ import javax.annotation.Nullable;
 import org.joda.time.DateTime;
 import org.joda.time.Days;
 import org.killbill.billing.entitlement.api.BlockingState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class BlockingStateService {
+
+    private static final Logger log = LoggerFactory.getLogger(BlockingStateService.class);
 
     final Map<UUID, BlockingState> perObjectTypeFirstBlockingState = new HashMap<UUID, BlockingState>();
 
@@ -56,6 +60,10 @@ public class BlockingStateService {
         } else if (!currentBlockingState.isBlockBilling() && firstBlockingState != null) {
             addDisabledDuration(firstBlockingState, currentBlockingState.getEffectiveDate());
             perObjectTypeFirstBlockingState.put(currentBlockingState.getBlockedId(), null);
+        } else if (!currentBlockingState.isBlockBilling()) {
+            // Already unblocked for this service: nothing to close (see https://github.com/killbill/killbill/issues/2328)
+            log.debug("Ignoring billing unblock with no open billing block: blockedId='{}', service='{}', stateName='{}', effectiveDate='{}'",
+                      currentBlockingState.getBlockedId(), currentBlockingState.getService(), currentBlockingState.getStateName(), currentBlockingState.getEffectiveDate());
         }
     }
 
