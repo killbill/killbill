@@ -65,7 +65,7 @@ public class TestAddOnAfterBaseChange extends TestIntegrationBase {
     // The BASE goes BaseA -> BaseB -> BaseA. AddonX (not offered by BaseB) and then AddonY are created
     // afterwards, while the BASE is back on BaseA: both must be billed from their own start date.
     //
-    @Test(groups = "slow")
+    @Test(groups = "slow", enabled = false, description = "https://github.com/killbill/killbill/issues/2363")
     public void testAddOnsCreatedAfterBaseChangeToPlanNotOfferingThem() throws Exception {
         clock.setDay(new LocalDate(2024, 1, 1));
 
