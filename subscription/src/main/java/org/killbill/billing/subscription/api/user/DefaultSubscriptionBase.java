@@ -763,6 +763,13 @@ public class DefaultSubscriptionBase extends EntityBase implements SubscriptionB
         final BillingPeriod billingPeriod = curPlanPhase.getRecurring() != null ? curPlanPhase.getRecurring().getBillingPeriod() : BillingPeriod.NO_BILLING_PERIOD;
         final LocalDate resultingLocalDate = BillCycleDayCalculator.alignToNextBillCycleDate(prevTransitionDate, curTransitionDate, bcd, billingPeriod, context);
         final DateTime candidateResult = context.toUTCDateTime(resultingLocalDate);
+        if (billingPeriod != BillingPeriod.NO_BILLING_PERIOD && candidateResult.isBefore(curTransitionDate)) {
+            // The alignment is computed on LocalDate and loses the time of day: when the change is effective on a BCD
+            // but after that day's billing instant (account reference time), the aligned date lands before the change
+            // itself - possibly before or on top of the current transition (see #2291). Defer it to the next billing date.
+            final LocalDate nextBillCycleDate = BillCycleDayCalculator.alignProposedBillCycleDate(resultingLocalDate.plus(billingPeriod.getPeriod()), bcd, billingPeriod);
+            return context.toUTCDateTime(nextBillCycleDate);
+        }
         return candidateResult;
     }
 

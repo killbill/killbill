@@ -48,16 +48,17 @@ import static org.testng.Assert.assertNotNull;
  * org.killbill.subscription.align.effectiveDateForExistingSubscriptions=true.
  *
  * When a change's effectiveDateForExistingSubscriptions falls on a day whose day-of-month equals the
- * subscription's BCD - the subscription's own start day being the common case - the alignment resolves
- * it to THAT SAME day rather than to the next billing date. The aligned LocalDate is then converted
- * back to a DateTime using the account's reference time of day, which precedes the subscription's
- * CREATE transition, so the candidate is rejected by
- *
- *     if (nextEffectiveDate != null && !nextEffectiveDate.isBefore(cur.getEffectiveTransitionTime()))
- *
- * in DefaultSubscriptionBase.getSubscriptionBillingEvents. Nothing regenerates it afterwards -
- * candidates are only built at CREATE/CHANGE/PHASE transitions - so the price change is lost forever
- * rather than deferred to the next billing date.
+ * subscription's BCD - the subscription's own start day being the common case - the alignment, which is
+ * computed on LocalDate, resolves it to THAT SAME day rather than to the next billing date. Converting
+ * the aligned LocalDate back to a DateTime (at the account's reference time) yields an instant earlier
+ * than the change itself, at or before the subscription's CREATE transition. Before the fix for #2291
+ * the change was then lost, either:
+ *   - rejected by the "not before the current transition" guard in
+ *     DefaultSubscriptionBase.getSubscriptionBillingEvents (reference time before CREATE), or
+ *   - generated at the exact CREATE instant with the same totalOrdering, and silently dropped by the
+ *     junction billing event set (a TreeSet) as a duplicate of CREATE (reference time equal to CREATE).
+ * Either way the subscription kept billing the old price indefinitely. The fix defers such a change to
+ * the next billing date when the aligned instant falls before the change's effective instant.
  *
  * Catalog used here:
  *   v1  2026-06-01T00:00Z  gas-monthly  100  (no effectiveDateForExistingSubscriptions)
@@ -67,12 +68,12 @@ public class TestCatalogSameDayEffectiveDateForExistingSubscriptions extends Tes
 
     private static final String DROP_EXPLANATION =
             "The catalog change is effective 2026-07-01T11:00Z, an hour AFTER the subscription started, so it should "
-            + "apply at the subscription's next billing date (2026-08-01). Instead, because the change's day-of-month "
-            + "(1) equals the subscription's BCD (1), BillCycleDayCalculator aligns it to 2026-07-01 - the same day the "
-            + "subscription started - and TimeAwareContext.toUTCDateTime resolves that LocalDate at the account's "
-            + "reference time of day (00:00), i.e. BEFORE the CREATE transition at 10:00. The guard in "
-            + "getSubscriptionBillingEvents then discards the candidate, and nothing ever regenerates it, so the "
-            + "subscription keeps billing the old price indefinitely.";
+            + "apply at the subscription's next billing date (2026-08-01). The change's day-of-month (1) equals the "
+            + "subscription's BCD (1), so BillCycleDayCalculator aligns it to 2026-07-01 - the same day the subscription "
+            + "started - and TimeAwareContext.toUTCDateTime resolves that LocalDate at the account's reference time, "
+            + "at or before the CREATE transition. Unless that instant is deferred to the next billing date, the change "
+            + "is either discarded by the guard in getSubscriptionBillingEvents or dropped as a duplicate of CREATE in "
+            + "the junction billing event set, and the subscription keeps billing the old price (see #2291).";
 
     @Override
     protected KillbillConfigSource getConfigSource(final Map<String, String> extraProperties) {
@@ -83,21 +84,20 @@ public class TestCatalogSameDayEffectiveDateForExistingSubscriptions extends Tes
     }
 
     /**
-     * A catalog change effective on the same day the subscription started is dropped entirely.
+     * A catalog change effective on the same day the subscription started applies at the next billing date.
      *
-     * The account is created at 2026-07-01T00:00Z and the subscription at 2026-07-01T10:00Z, so the
-     * account reference time (00:00) is strictly earlier than the CREATE transition (10:00). The
-     * catalog change is effective at 11:00 the same day - after the subscription started - and aligns
-     * back to 2026-07-01T00:00Z, before CREATE.
+     * The subscription is created at 2026-07-01T10:00Z (BCD 1). The catalog change is effective at 11:00
+     * the same day - after the subscription started - so it must not touch the in-flight period, and must
+     * not be lost either.
      *
      * EXPECTED : 2026-07-01 -> 2026-08-01 bills 100 (the in-flight period is never disturbed), then
      *            2026-08-01 -> 2026-09-01 bills 200 at the next billing date.
-     * CURRENTLY: every period bills 100 - the change is never applied at all.
+     * BEFORE THE FIX: every period billed 100 - the change was never applied at all.
      */
-    @Test(groups = "slow", enabled = false, description = "Reproduces #2291")
+    @Test(groups = "slow", description = "Regression for #2291: catalog change on the subscription start day")
     public void testCatalogChangeOnSubscriptionStartDay() throws Exception {
 
-        // Account first, so its reference time of day is 00:00
+        // Account first, at the start of the day
         clock.setTime(new DateTime(2026, 7, 1, 0, 0, 0, DateTimeZone.UTC));
 
         final VersionedCatalog catalog = catalogUserApi.getCatalog("GasUtility", callContext);
@@ -127,7 +127,7 @@ public class TestCatalogSameDayEffectiveDateForExistingSubscriptions extends Tes
         results.add(recordRecurring(account, 2, new LocalDate(2026, 8, 1), new LocalDate(2026, 9, 1),
                                     new BigDecimal("200.00"), catalog, 1));
 
-        // The candidate is rebuilt and discarded again on every invoice run, so the loss is permanent
+        // Billing events are rebuilt on every invoice run: check the change keeps applying on the following period
         busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
         clock.addMonths(1); // 2026-09-01
         assertListenerStatus();
@@ -142,7 +142,7 @@ public class TestCatalogSameDayEffectiveDateForExistingSubscriptions extends Tes
      *
      * This subscription starts 2026-06-15 (BCD 15), so the change (2026-07-01, day-of-month 1, which is
      * not greater than the BCD 15) aligns to 2026-07-15 - comfortably after CREATE - and is applied at
-     * that billing date. This passes today and must keep passing after any fix: it shows the defect is
+     * that billing date. This passed before the fix for #2291 and must keep passing: it shows the defect was
      * specific to the aligned date landing on or before the current transition, and not a general
      * failure of catalog migration.
      */
