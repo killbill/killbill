@@ -715,6 +715,12 @@ public class DefaultSubscriptionBase extends EntityBase implements SubscriptionB
                                     final DateTime catalogEffectiveDateForNextPlan = CatalogDateHelper.toUTCDateTime(nextPlan.getCatalog().getEffectiveDate());
                                     final SubscriptionBillingEvent newBillingTransition = new DefaultSubscriptionBillingEvent(SubscriptionBaseTransitionType.CHANGE, nextPlan, nextPlanPhase, nextEffectiveDate,
                                                                                                                               cur.getTotalOrdering(), bcdLocal, cur.getNextQuantity(), catalogEffectiveDateForNextPlan);
+                                    // Several catalog versions can be aligned onto the same billing date (e.g. two changes within one billing cycle).
+                                    // The resulting events would be indistinguishable downstream (same date and totalOrdering) and all but one would
+                                    // be silently dropped, so we only keep one per date. Versions are iterated in ascending order, hence the most
+                                    // recent catalog version wins (see #2291).
+                                    final DateTime candidateEffectiveDate = nextEffectiveDate;
+                                    candidatesCatalogChangeEvents.removeIf(e -> e.getEffectiveDate().isEqual(candidateEffectiveDate));
                                     candidatesCatalogChangeEvents.add(newBillingTransition);
                                 }
 
