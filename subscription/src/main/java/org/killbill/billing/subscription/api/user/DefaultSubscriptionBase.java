@@ -715,6 +715,12 @@ public class DefaultSubscriptionBase extends EntityBase implements SubscriptionB
                                     final DateTime catalogEffectiveDateForNextPlan = CatalogDateHelper.toUTCDateTime(nextPlan.getCatalog().getEffectiveDate());
                                     final SubscriptionBillingEvent newBillingTransition = new DefaultSubscriptionBillingEvent(SubscriptionBaseTransitionType.CHANGE, nextPlan, nextPlanPhase, nextEffectiveDate,
                                                                                                                               cur.getTotalOrdering(), bcdLocal, cur.getNextQuantity(), catalogEffectiveDateForNextPlan);
+                                    // Several catalog versions can be aligned onto the same billing date (e.g. two changes within one billing cycle).
+                                    // The resulting events would be indistinguishable downstream (same date and totalOrdering) and all but one would
+                                    // be silently dropped, so we only keep one per date. Versions are iterated in ascending order, hence the most
+                                    // recent catalog version wins (see #2291).
+                                    final DateTime candidateEffectiveDate = nextEffectiveDate;
+                                    candidatesCatalogChangeEvents.removeIf(e -> e.getEffectiveDate().isEqual(candidateEffectiveDate));
                                     candidatesCatalogChangeEvents.add(newBillingTransition);
                                 }
 
@@ -763,6 +769,18 @@ public class DefaultSubscriptionBase extends EntityBase implements SubscriptionB
         final BillingPeriod billingPeriod = curPlanPhase.getRecurring() != null ? curPlanPhase.getRecurring().getBillingPeriod() : BillingPeriod.NO_BILLING_PERIOD;
         final LocalDate resultingLocalDate = BillCycleDayCalculator.alignToNextBillCycleDate(prevTransitionDate, curTransitionDate, bcd, billingPeriod, context);
         final DateTime candidateResult = context.toUTCDateTime(resultingLocalDate);
+        if (billingPeriod != BillingPeriod.NO_BILLING_PERIOD && candidateResult.isBefore(curTransitionDate)) {
+            // The alignment is computed on LocalDate and loses the time of day: when the change is effective on a BCD
+            // but after that day's billing instant (account reference time), the aligned date lands before the change
+            // itself - possibly before or on top of the current transition (see #2291). Defer it to the next billing date,
+            // stepping the same way BillCycleDayCalculator.alignToNextBillCycleDate does: by one month to the next BCD for
+            // month-based periods (which, like the rest of this alignment, is not anchored on multi-month cycle boundaries),
+            // by one period otherwise.
+            final boolean isMonthBased = (billingPeriod.getPeriod().getMonths() | billingPeriod.getPeriod().getYears()) > 0;
+            final LocalDate proposedDate = isMonthBased ? resultingLocalDate.plusMonths(1) : resultingLocalDate.plus(billingPeriod.getPeriod());
+            final LocalDate nextBillCycleDate = BillCycleDayCalculator.alignProposedBillCycleDate(proposedDate, bcd, billingPeriod);
+            return context.toUTCDateTime(nextBillCycleDate);
+        }
         return candidateResult;
     }
 
