@@ -53,8 +53,10 @@ import static org.testng.Assert.assertNotNull;
  * same subscription, same effective date, and the same totalOrdering, which synthetic catalog
  * change events inherit from the subscription transition they were derived from. They therefore
  * compare equal in DefaultBillingEvent.compareTo, and DefaultBillingEventSet - a TreeSet - keeps
- * only the first one inserted. Insertion order is catalog effective date ascending, so the
- * survivor is the one from the OLDEST catalog version and the more recent price is silently lost.
+ * only the first one inserted. Before the fix for #2291, insertion order was catalog effective date
+ * ascending, so the survivor was the one from the OLDEST catalog version and the more recent price
+ * was silently lost. DefaultSubscriptionBase.getSubscriptionBillingEvents now only generates one
+ * catalog change event per instant, from the most recent catalog version.
  *
  * Catalog used here:
  *   v1  2026-07-01  electricity-monthly  100  (no effectiveDateForExistingSubscriptions)
@@ -69,11 +71,11 @@ public class TestCatalogWithEffectiveDateForExistingSubscriptionsAlignedToBCD ex
 
     private static final String COLLISION_EXPLANATION =
             "Both catalog v2 (2026-07-15, price 50) and v3 (2026-07-18, price 150) fall inside the subscription's "
-            + "billing cycle 2026-07-01 -> 2026-08-01, so both are aligned onto 2026-08-01. The two resulting CHANGE "
-            + "billing events are then indistinguishable - same subscription, same effective date, and the same "
-            + "totalOrdering inherited from the CREATE transition - so DefaultBillingEvent.compareTo returns 0 and "
-            + "DefaultBillingEventSet (a TreeSet) silently drops the second add(). Insertion order is catalog "
-            + "effective date ascending, so the survivor is v2 (50) and the more recent v3 (150) is lost.";
+            + "billing cycle 2026-07-01 -> 2026-08-01, so both are aligned onto 2026-08-01. If two CHANGE billing "
+            + "events are generated for that instant they are indistinguishable - same subscription, same effective "
+            + "date, and the same totalOrdering inherited from the CREATE transition - so DefaultBillingEvent.compareTo "
+            + "returns 0 and DefaultBillingEventSet (a TreeSet) silently drops the second add(), leaving v2 (50) and "
+            + "losing the more recent v3 (150). Only the most recent catalog version must produce an event (see #2291).";
 
     @Override
     protected KillbillConfigSource getConfigSource(final Map<String, String> extraProperties) {
@@ -84,7 +86,7 @@ public class TestCatalogWithEffectiveDateForExistingSubscriptionsAlignedToBCD ex
     }
 
     /**
-     * Two catalog changes inside the same billing cycle: only the older one is applied.
+     * Two catalog changes inside the same billing cycle: the most recent one is applied.
      *
      * Timeline:
      *   2026-07-01  subscription created on catalog v1 (100), BCD 1, first cycle runs to 2026-08-01
@@ -92,9 +94,9 @@ public class TestCatalogWithEffectiveDateForExistingSubscriptionsAlignedToBCD ex
      *   2026-07-18  catalog v3 makes the price 150, effectiveDateForExistingSubscriptions 2026-07-18
      *
      * EXPECTED : 2026-08-01 -> 2026-09-01 bills 150, from catalog v3 (the most recent change wins).
-     * CURRENTLY: it bills 50, from catalog v2, and keeps billing 50 on every later period.
+     * BEFORE THE FIX: it billed 50, from catalog v2, and kept billing 50 on every later period.
      */
-    @Test(groups = "slow", enabled = false, description = "Reproduces #2291")
+    @Test(groups = "slow", description = "Regression for #2291: two catalog changes within the same billing cycle")
     public void testTwoCatalogChangesWithinSameBillingCycle() throws Exception {
 
         clock.setDay(new LocalDate(2026, 7, 1));
@@ -113,7 +115,7 @@ public class TestCatalogWithEffectiveDateForExistingSubscriptionsAlignedToBCD ex
         final List<PeriodResult> results = new ArrayList<PeriodResult>();
 
         // 2026-07-01 -> 2026-08-01 at 100, from catalog v1. The in-flight period is never disturbed,
-        // which is the point of the alignment, so this is correct today and must stay correct.
+        // which is the point of the alignment.
         results.add(recordRecurring(account, 1, new LocalDate(2026, 7, 1), new LocalDate(2026, 8, 1),
                                     new BigDecimal("100.00"), catalog, 0));
 
@@ -124,8 +126,7 @@ public class TestCatalogWithEffectiveDateForExistingSubscriptionsAlignedToBCD ex
         results.add(recordRecurring(account, 2, new LocalDate(2026, 8, 1), new LocalDate(2026, 9, 1),
                                     new BigDecimal("150.00"), catalog, 2));
 
-        // The candidate list is rebuilt identically on every invoice run, so the loss is permanent
-        // rather than limited to the first boundary after the changes.
+        // Billing events are rebuilt on every invoice run: check v3 keeps applying on the following period.
         busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
         clock.addMonths(1); // 2026-09-01
         assertListenerStatus();
@@ -141,7 +142,7 @@ public class TestCatalogWithEffectiveDateForExistingSubscriptionsAlignedToBCD ex
      * This subscription starts 2026-07-16 (BCD 16), so it is created on catalog v2 (50) and only v3
      * (2026-07-18) is pending. Nothing collides and the change applies at the next boundary.
      *
-     * This passes today and must keep passing after any fix: it is what shows the defect is specific
+     * This passed before the fix for #2291 and must keep passing: it is what shows the defect was specific
      * to two changes colliding on one boundary, and not a general failure of catalog migration.
      */
     @Test(groups = "slow")
