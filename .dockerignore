@@ -1,0 +1,10 @@
+# Keep the Docker build context small: only sources are needed
+.git
+.github
+.circleci
+.idea
+.vscode
+.claude
+**/target
+**/*.iml
+**/*.log

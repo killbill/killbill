@@ -1,0 +1,239 @@
+name: docker-image
+
+# Builds the Kill Bill server image from this repository, checks that it starts
+# against a real database, and pushes it to GitHub Container Registry (ghcr.io).
+#
+# Images:
+#   ghcr.io/<owner>/killbill      Kill Bill server (Tomcat 11, Java 21)
+#   ghcr.io/<owner>/killbill-db   MariaDB with the schema preloaded (dev/test only)
+#
+# Tags:
+#   push to master          -> :master, :sha-<short>
+#   tag killbill-X.Y.Z      -> :X.Y.Z, :latest
+#   pull request            -> built and tested, never pushed
+#
+# Optional secrets, needed only when dependencies are not on Maven Central:
+#   CLOUDSMITH_CENTRAL_PASSWORD, CLOUDSMITH_KILLBILL_MAVEN_REPO_PASSWORD
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - 'killbill-*'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set image names
+        id: names
+        run: |
+          owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "killbill=${REGISTRY}/${owner}/killbill" >> "$GITHUB_OUTPUT"
+          echo "db=${REGISTRY}/${owner}/killbill-db" >> "$GITHUB_OUTPUT"
+
+      - name: Create Maven settings for Cloudsmith (if secrets are set)
+        env:
+          CENTRAL_PASSWORD: ${{ secrets.CLOUDSMITH_CENTRAL_PASSWORD }}
+          KILLBILL_REPO_PASSWORD: ${{ secrets.CLOUDSMITH_KILLBILL_MAVEN_REPO_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/maven"
+          settings="$RUNNER_TEMP/maven/settings.xml"
+          if [ -z "$CENTRAL_PASSWORD" ] || [ -z "$KILLBILL_REPO_PASSWORD" ]; then
+            echo "Cloudsmith secrets not set: building with Maven Central only."
+            : > "$settings"
+            exit 0
+          fi
+          cat > "$settings" <<EOF
+          <settings>
+            <servers>
+              <server><id>central</id><username>token</username><password>${CENTRAL_PASSWORD}</password></server>
+              <server><id>killbill-maven-repository</id><username>token</username><password>${KILLBILL_REPO_PASSWORD}</password></server>
+            </servers>
+            <profiles>
+              <profile>
+                <id>cloudsmith</id>
+                <repositories>
+                  <repository>
+                    <id>central</id>
+                    <url>https://dl.cloudsmith.io/basic/killbill/oss/maven/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                  </repository>
+                  <repository>
+                    <id>killbill-maven-repository</id>
+                    <url>https://dl.cloudsmith.io/basic/killbill/killbill-maven-repository/maven/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                  </repository>
+                </repositories>
+                <pluginRepositories>
+                  <pluginRepository>
+                    <id>central</id>
+                    <url>https://dl.cloudsmith.io/basic/killbill/oss/maven/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                  </pluginRepository>
+                  <pluginRepository>
+                    <id>killbill-maven-repository</id>
+                    <url>https://dl.cloudsmith.io/basic/killbill/killbill-maven-repository/maven/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                  </pluginRepository>
+                </pluginRepositories>
+              </profile>
+            </profiles>
+            <activeProfiles><activeProfile>cloudsmith</activeProfile></activeProfiles>
+          </settings>
+          EOF
+          echo "Cloudsmith secrets found: Maven will use the Kill Bill repositories."
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Image metadata (killbill)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.names.outputs.killbill }}
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha,prefix=sha-
+            type=match,pattern=killbill-(.*),group=1
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/killbill-') }}
+
+      - name: Image metadata (killbill-db)
+        id: meta-db
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.names.outputs.db }}
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha,prefix=sha-
+            type=match,pattern=killbill-(.*),group=1
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/killbill-') }}
+
+      # Build both images into the local Docker engine first, so they can be
+      # tested before anything is pushed.
+      - name: Build killbill image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: killbill
+          load: true
+          tags: killbill:ci
+          secret-files: maven_settings=${{ runner.temp }}/maven/settings.xml
+          cache-from: type=gha,scope=killbill
+          cache-to: type=gha,scope=killbill,mode=max
+
+      - name: Build killbill-db image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: db
+          load: true
+          tags: killbill-db:ci
+          secret-files: maven_settings=${{ runner.temp }}/maven/settings.xml
+          cache-from: type=gha,scope=killbill
+          cache-to: type=gha,scope=killbill-db,mode=max
+
+      - name: Smoke test (start against MariaDB, call the healthcheck)
+        timeout-minutes: 10
+        run: |
+          docker network create kb
+          docker run -d --name db --network kb -e MARIADB_ROOT_PASSWORD=killbill killbill-db:ci
+          for i in $(seq 1 60); do
+            if docker exec db healthcheck.sh --connect --innodb_initialized 2>/dev/null; then break; fi
+            sleep 2
+          done
+          docker run -d --name killbill --network kb -p 8080:8080 killbill:ci
+          for i in $(seq 1 180); do
+            if curl -fsS --max-time 10 http://127.0.0.1:8080/1.0/healthcheck; then
+              echo
+              echo "Kill Bill is healthy."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Kill Bill did not become healthy. Logs:"
+          docker logs killbill | tail -n 300
+          exit 1
+
+      - name: Container logs on failure
+        if: failure()
+        run: |
+          docker logs db 2>&1 | tail -n 100 || true
+          docker logs killbill 2>&1 | tail -n 300 || true
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # These reuse the layers built above, so they mostly just push.
+      - name: Push killbill image
+        id: push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: killbill
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          secret-files: maven_settings=${{ runner.temp }}/maven/settings.xml
+          cache-from: type=gha,scope=killbill
+
+      - name: Push killbill-db image
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: db
+          push: true
+          tags: ${{ steps.meta-db.outputs.tags }}
+          labels: ${{ steps.meta-db.outputs.labels }}
+          secret-files: maven_settings=${{ runner.temp }}/maven/settings.xml
+          cache-from: |
+            type=gha,scope=killbill
+            type=gha,scope=killbill-db
+
+      - name: Attest build provenance (killbill)
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.names.outputs.killbill }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

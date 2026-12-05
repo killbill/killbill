@@ -1,0 +1,49 @@
+# Local stack: Kill Bill + Kaui + MariaDB.
+#
+# Uses the images published by the docker-image workflow. Set KILLBILL_IMAGE and
+# KILLBILL_DB_IMAGE to your registry path, e.g.:
+#   KILLBILL_IMAGE=ghcr.io/<owner>/killbill:master \
+#   KILLBILL_DB_IMAGE=ghcr.io/<owner>/killbill-db:master \
+#   docker compose -f docker/docker-compose.yml up
+#
+# Credentials here are for local development only.
+name: killbill
+
+services:
+  db:
+    image: ${KILLBILL_DB_IMAGE:-ghcr.io/OWNER/killbill-db:master}
+    environment:
+      MARIADB_ROOT_PASSWORD: killbill
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  killbill:
+    image: ${KILLBILL_IMAGE:-ghcr.io/OWNER/killbill:master}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - bundles:/var/lib/killbill/bundles
+
+  kaui:
+    image: killbill/kaui:latest
+    depends_on:
+      - killbill
+    ports:
+      - "9090:8080"
+    environment:
+      KAUI_CONFIG_DAO_URL: jdbc:mysql://db:3306/kaui
+      KAUI_CONFIG_DAO_USER: killbill
+      KAUI_CONFIG_DAO_PASSWORD: killbill
+      KAUI_KILLBILL_URL: http://killbill:8080
+
+volumes:
+  db:
+  bundles:
