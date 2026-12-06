@@ -108,6 +108,20 @@ public abstract class BillCycleDayCalculator {
             }
             return newDate;
         }
+        if (prevTransitionDate != null && !curTransitionDate.isBefore(prevTransitionDate)) {
+            // Align on the billing cycle boundaries of the current billing period, i.e. the ones the invoice generator uses
+            // (see BillingIntervalDetail): this matters for multi-month periods (QUARTERLY, BIANNUAL, ANNUAL, ...), where
+            // the next BCD is not necessarily a billing boundary (see https://github.com/killbill/killbill/issues/2368)
+            final LocalDate firstBillingCycleDate = calculateFirstBillingCycleDate(prevTransitionDate, billingCycleDay, billingPeriod);
+            LocalDate billingCycleDate = firstBillingCycleDate;
+            int nbPeriods = 0;
+            while (billingCycleDate.isBefore(curTransitionDate)) {
+                nbPeriods++;
+                billingCycleDate = getFutureBillingCycleDate(firstBillingCycleDate, billingCycleDay, billingPeriod, nbPeriods);
+            }
+            return billingCycleDate;
+        }
+        // No billing cycle anchor: align to the next BCD
         if (curTransitionDate.getDayOfMonth() > billingCycleDay) {
             return alignProposedBillCycleDate(curTransitionDate.plusMonths(1), billingCycleDay, billingPeriod);
         } else {
@@ -115,8 +129,29 @@ public abstract class BillCycleDayCalculator {
         }
     }
 
+    // Same logic as BillingIntervalDetail#calculateFirstBillingCycleDate (month-based periods only)
+    private static LocalDate calculateFirstBillingCycleDate(final LocalDate startDate, final int billingCycleDay, final BillingPeriod billingPeriod) {
+        final LocalDate billingCycleDate = alignProposedBillCycleDate(startDate, billingCycleDay, billingPeriod);
+        LocalDate proposedDate = billingCycleDate;
+        while (proposedDate.isBefore(startDate)) {
+            proposedDate = proposedDate.plus(billingPeriod.getPeriod());
+        }
+        return alignProposedBillCycleDate(proposedDate, billingCycleDay, billingPeriod);
+    }
+
+    // Same logic as BillingIntervalDetail#getFutureBillingDateFor
+    private static LocalDate getFutureBillingCycleDate(final LocalDate firstBillingCycleDate, final int billingCycleDay, final BillingPeriod billingPeriod, final int nbPeriods) {
+        LocalDate proposedDate = firstBillingCycleDate;
+        for (int i = 0; i < nbPeriods; i++) {
+            proposedDate = proposedDate.plus(billingPeriod.getPeriod());
+        }
+        return alignProposedBillCycleDate(proposedDate, billingCycleDay, billingPeriod);
+    }
+
     public static LocalDate alignToNextBillCycleDate(final DateTime prevTransitionDate, final DateTime curTransitionDate,/* date to be aligned */ final int billingCycleDay, final BillingPeriod billingPeriod, final InternalTenantContext internalTenantContext) {
-        return alignToNextBillCycleDate(internalTenantContext.toLocalDate(prevTransitionDate), internalTenantContext.toLocalDate(curTransitionDate), billingCycleDay, billingPeriod);
+        // Note: toLocalDate(null) would return today's date
+        final LocalDate prevTransitionLocalDate = prevTransitionDate != null ? internalTenantContext.toLocalDate(prevTransitionDate) : null;
+        return alignToNextBillCycleDate(prevTransitionLocalDate, internalTenantContext.toLocalDate(curTransitionDate), billingCycleDay, billingPeriod);
     }
 
     private static int calculateOrRetrieveBcdFromSubscription(@Nullable final Map<UUID, Integer> bcdCache, final SubscriptionBase subscription, final InternalTenantContext internalTenantContext) {

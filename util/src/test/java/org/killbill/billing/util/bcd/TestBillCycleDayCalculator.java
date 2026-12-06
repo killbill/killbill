@@ -231,6 +231,59 @@ public class TestBillCycleDayCalculator extends UtilTestSuiteNoDB {
         Assert.assertEquals(result, new LocalDate(2022, 3, 2));
     }
 
+    // https://github.com/killbill/killbill/issues/2368: multi-month periods align on billing cycle boundaries, not on the next BCD
+    @Test(groups = "fast")
+    public void testAlignToNextBillCycleDateMultiMonthPeriods() {
+        final DateTime start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeZone.UTC);
+
+        // QUARTERLY, cycles 2026-01-01 -> 2026-04-01 -> 2026-07-01
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 2, 2), 1, BillingPeriod.QUARTERLY, new LocalDate(2026, 4, 1));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 2, 15), 1, BillingPeriod.QUARTERLY, new LocalDate(2026, 4, 1));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 4, 1), 1, BillingPeriod.QUARTERLY, new LocalDate(2026, 4, 1));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 4, 2), 1, BillingPeriod.QUARTERLY, new LocalDate(2026, 7, 1));
+        // On the start date itself
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 1, 1), 1, BillingPeriod.QUARTERLY, new LocalDate(2026, 1, 1));
+
+        // BIANNUAL and ANNUAL
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 2, 15), 1, BillingPeriod.BIANNUAL, new LocalDate(2026, 7, 1));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 2, 15), 1, BillingPeriod.ANNUAL, new LocalDate(2027, 1, 1));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2027, 1, 2), 1, BillingPeriod.ANNUAL, new LocalDate(2028, 1, 1));
+    }
+
+    @Test(groups = "fast")
+    public void testAlignToNextBillCycleDateMultiMonthPeriodsEndOfMonth() {
+        // QUARTERLY with BCD 31, cycles 2026-01-31 -> 2026-04-30 -> 2026-07-31 -> 2026-10-31 (no drift to the 30th)
+        final DateTime start = new DateTime(2026, 1, 31, 0, 0, 0, DateTimeZone.UTC);
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 3, 1), 31, BillingPeriod.QUARTERLY, new LocalDate(2026, 4, 30));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 5, 5), 31, BillingPeriod.QUARTERLY, new LocalDate(2026, 7, 31));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 8, 1), 31, BillingPeriod.QUARTERLY, new LocalDate(2026, 10, 31));
+    }
+
+    @Test(groups = "fast")
+    public void testAlignToNextBillCycleDateMultiMonthPeriodsStartedMidCycle() {
+        // QUARTERLY, BCD 1, started 2026-01-15: like the invoice generator, the first boundary is 2026-04-01 (leading pro-ration)
+        final DateTime start = new DateTime(2026, 1, 15, 0, 0, 0, DateTimeZone.UTC);
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 2, 10), 1, BillingPeriod.QUARTERLY, new LocalDate(2026, 4, 1));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2026, 4, 2), 1, BillingPeriod.QUARTERLY, new LocalDate(2026, 7, 1));
+    }
+
+    @Test(groups = "fast")
+    public void testAlignToNextBillCycleDateMonthlyUnchanged() {
+        // MONTHLY results are the same whether or not the previous transition date is known
+        final DateTime start = new DateTime(2022, 1, 23, 0, 0, 0, DateTimeZone.UTC);
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2022, 7, 19), 23, BillingPeriod.MONTHLY, new LocalDate(2022, 7, 23));
+        verifyAlignToNextBillCycleDate(start, new LocalDate(2022, 7, 24), 23, BillingPeriod.MONTHLY, new LocalDate(2022, 8, 23));
+        final DateTime startEndOfMonth = new DateTime(2022, 1, 31, 0, 0, 0, DateTimeZone.UTC);
+        verifyAlignToNextBillCycleDate(startEndOfMonth, new LocalDate(2022, 2, 19), 31, BillingPeriod.MONTHLY, new LocalDate(2022, 2, 28));
+        verifyAlignToNextBillCycleDate(startEndOfMonth, new LocalDate(2022, 3, 1), 31, BillingPeriod.MONTHLY, new LocalDate(2022, 3, 31));
+    }
+
+    private void verifyAlignToNextBillCycleDate(final DateTime prevTransitionDate, final LocalDate curTransitionDate, final int bcd, final BillingPeriod billingPeriod, final LocalDate expected) {
+        final DateTime curTransitionDateTime = new DateTime(curTransitionDate.getYear(), curTransitionDate.getMonthOfYear(), curTransitionDate.getDayOfMonth(), 0, 0, 0, DateTimeZone.UTC);
+        final LocalDate result = BillCycleDayCalculator.alignToNextBillCycleDate(prevTransitionDate, curTransitionDateTime, bcd, billingPeriod, internalCallContext);
+        Assert.assertEquals(result, expected, String.format("%s BCD %d, prev %s, cur %s", billingPeriod, bcd, prevTransitionDate.toLocalDate(), curTransitionDate));
+    }
+
     private void verifyBCDCalculation(final DateTimeZone accountTimeZone, final DateTime startDateUTC, final int bcdLocal) throws AccountApiException, CatalogApiException {
         final SubscriptionBase subscription = Mockito.mock(SubscriptionBase.class);
         Mockito.when(subscription.getStartDate()).thenReturn(startDateUTC);
