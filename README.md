@@ -37,7 +37,7 @@ However, we do require financial backing to sustain the effort to maintain and e
 
 ### Aviate, the enterprise offer
 
-Aviate is the enterprise version of Kill Bill, with added features, for companies with complex billing needs. It includes the Aviate commercial license and Level 3 support through a dedicated Slack channel, where you talk directly to the engineers who build and maintain the platform. P1 issues get a response within 1 business day. More on [killbill.io/aviate](https://killbill.io/aviate).
+Aviate is the enterprise edition of Kill Bill, with added features for companies with complex billing needs. It includes the Aviate commercial license and Premium support through a dedicated Slack channel, where you talk directly to the engineers who build and maintain the platform. First response within 2 business days for P1 critical production issues, subject to the applicable support agreement. More on [killbill.io/aviate](http://killbill.io/aviate), [pricing](https://killbill.io/pricing), or [book a demo](https://killbill.io/contact-us).
 
 ### About Kill Bill
 
