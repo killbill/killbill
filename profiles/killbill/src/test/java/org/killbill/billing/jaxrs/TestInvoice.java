@@ -18,8 +18,10 @@
 
 package org.killbill.billing.jaxrs;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Collections;
@@ -37,6 +39,8 @@ import org.killbill.billing.catalog.api.BillingPeriod;
 import org.killbill.billing.catalog.api.ProductCategory;
 import org.killbill.billing.client.JaxrsResource;
 import org.killbill.billing.client.KillBillClientException;
+import org.killbill.billing.client.KillBillHttpClient;
+import org.killbill.billing.client.RequestOptions;
 import org.killbill.billing.client.model.InvoiceItems;
 import org.killbill.billing.client.model.InvoicePayments;
 import org.killbill.billing.client.model.Invoices;
@@ -1265,6 +1269,29 @@ public class TestInvoice extends TestJaxrsBase {
         Assert.assertNotNull(invoice);
         assertEquals(invoice.getItems().size(), 2);
         final InvoiceItem item = invoice.getItems().get(0);
+    }
+
+    @Test(groups = "slow")
+    public void testManualPayInvoiceTemplateRoutes() throws Exception {
+        final String path = "/1.0/kb/invoices/manualPayTemplate";
+        final String template = "<html>Manual pay template</html>";
+        final RequestOptions htmlOptions = requestOptions.extend()
+                                                        .withHeader(KillBillHttpClient.HTTP_HEADER_ACCEPT, "text/html")
+                                                        .withHeader(KillBillHttpClient.HTTP_HEADER_CONTENT_TYPE, "text/html")
+                                                        .build();
+
+        assertNull(killBillHttpClient.doGet(path, htmlOptions));
+        callbackServlet.pushExpectedEvents(ExtBusEventType.TENANT_CONFIG_CHANGE);
+        killBillHttpClient.doPost(path, template, htmlOptions);
+        callbackServlet.assertListenerStatus();
+
+        final HttpResponse<InputStream> response = killBillHttpClient.doGet(path, htmlOptions);
+        assertEquals(response.statusCode(), 200);
+        assertEquals(new String(response.body().readAllBytes(), StandardCharsets.UTF_8), template);
+
+        final HttpResponse<InputStream> legacyResponse = killBillHttpClient.doGet(path + "/en_US", htmlOptions);
+        assertEquals(legacyResponse.statusCode(), 200);
+        assertEquals(new String(legacyResponse.body().readAllBytes(), StandardCharsets.UTF_8), template);
     }
 
     @Test(groups = "slow", description = "https://github.com/killbill/killbill/issues/2283")

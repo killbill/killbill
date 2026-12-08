@@ -863,6 +863,17 @@ public class InvoiceResource extends JaxRsResourceBase {
 
     @TimedResource
     @GET
+    @Path("/" + INVOICE_MP_TEMPLATE)
+    @Produces(TEXT_HTML)
+    @Operation(summary = "Retrieves the manualPay invoice template for the tenant")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "successful operation", content = @Content(mediaType = TEXT_HTML, schema = @Schema(implementation = String.class))),
+                           @ApiResponse(responseCode = "404", description = "Template not found")})
+    public Response getInvoiceMPTemplateWithoutLocale(@jakarta.ws.rs.core.Context final HttpServletRequest request) throws InvoiceApiException, TenantApiException {
+        return getTemplateResource(null, TenantKey.INVOICE_MP_TEMPLATE, request);
+    }
+
+    @TimedResource
+    @GET
     @Path("/" + INVOICE_MP_TEMPLATE + "/{locale:" + ANYTHING_PATTERN + "}/")
     @Produces(TEXT_HTML)
     @Operation(summary = "Retrieves the manualPay invoice template for the tenant")
