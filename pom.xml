@@ -22,7 +22,7 @@
     <parent>
         <groupId>org.kill-bill.billing</groupId>
         <artifactId>killbill-oss-parent</artifactId>
-        <version>0.147.37-c322e4a-SNAPSHOT</version>
+        <version>0.147.37-f79a723-SNAPSHOT</version>
     </parent>
     <artifactId>killbill</artifactId>
     <version>0.25.8-SNAPSHOT</version>

@@ -131,7 +131,7 @@ public class KillBillAuth0Realm extends AuthorizingRealm {
                                      return getKey(header);
                                  }
 
-                                 private Key getKey(final JwsHeader<?> header) {
+                                 private Key getKey(final JwsHeader header) {
                                      final String keyId = header.getKeyId();
                                      if (keyId == null) {
                                          throw new SignatureException("Key ID is required");

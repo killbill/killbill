@@ -250,8 +250,8 @@ public class KillBillCognitoRealm extends AuthorizingRealm {
         if (Strings.isNullOrEmpty(claims.getSubject())) {
             throw new AuthenticationException("ID token has no subject");
         }
-        final Object aud = claims.get(Claims.AUDIENCE);
-        if (!(aud instanceof String) || !audiences.contains(aud)) {
+        final Set<String> aud = claims.getAudience();
+        if (aud == null || aud.size() != 1 || !audiences.contains(aud.iterator().next())) {
             throw new AuthenticationException("ID token audience is not accepted");
         }
         return claims;
