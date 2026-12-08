@@ -140,12 +140,12 @@ public class TestKillBillCognitoRealm extends UtilTestSuiteNoDB {
 
     @Test(groups = "fast")
     public void testAudienceValidation() {
-        realm.getAuthenticationInfo(bearer(validToken().claim("aud", List.of(AUD_PASSWORD)).compact()));
+        realm.getAuthenticationInfo(bearer(validToken().audience().clear().add(AUD_PASSWORD).and().compact()));
         assertRejected(validToken().setAudience(null).compact());
-        assertRejected(validToken().claim("aud", List.of()).compact());
-        assertRejected(validToken().claim("aud", List.of("other-client")).compact());
-        assertRejected(validToken().claim("aud", List.of(AUD_PASSWORD, AUD_SSO)).compact());
-        assertRejected(validToken().claim("aud", List.of(AUD_PASSWORD, "other-client")).compact());
+        assertRejected(validToken().audience().clear().and().compact());
+        assertRejected(validToken().audience().clear().add("other-client").and().compact());
+        assertRejected(validToken().audience().clear().add(List.of(AUD_PASSWORD, AUD_SSO)).and().compact());
+        assertRejected(validToken().audience().clear().add(List.of(AUD_PASSWORD, "other-client")).and().compact());
     }
 
     @Test(groups = "fast")
