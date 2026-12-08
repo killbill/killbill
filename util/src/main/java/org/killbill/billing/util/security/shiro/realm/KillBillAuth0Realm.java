@@ -104,7 +104,7 @@ public class KillBillAuth0Realm extends AuthorizingRealm {
         this.httpClient = HttpClient.newBuilder()
                                     .connectTimeout(Duration.of(Math.toIntExact(securityConfig.getShiroAuth0ConnectTimeout().getMillis()), ChronoUnit.MILLIS)).build();
 
-        final JwtParserBuilder jwtParserBuilder = Jwts.parserBuilder();
+        final JwtParserBuilder jwtParserBuilder = Jwts.parser();
         if (securityConfig.getShiroAuth0Audience() != null) {
             jwtParserBuilder.requireAudience(securityConfig.getShiroAuth0Audience());
         }
@@ -127,7 +127,7 @@ public class KillBillAuth0Realm extends AuthorizingRealm {
                                  }
 
                                  @Override
-                                 public Key resolveSigningKey(final JwsHeader header, final String plaintext) {
+                                 public Key resolveSigningKey(final JwsHeader header, final byte[] payload) {
                                      return getKey(header);
                                  }
 

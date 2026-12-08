@@ -153,7 +153,7 @@ public class KillBillCognitoRealm extends AuthorizingRealm {
                                     .connectTimeout(Duration.ofMillis(securityConfig.getShiroCognitoConnectTimeout().getMillis()))
                                     .build();
 
-        this.jwtParser = Jwts.parserBuilder()
+        this.jwtParser = Jwts.parser()
                              .requireIssuer(issuer)
                              .setClock(new Clock() {
                                  @Override
