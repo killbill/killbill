@@ -53,6 +53,20 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
                                              final boolean returnCreatedInvoiceItems,
                                              final InternalCallContext context);
 
+    /**
+     * Same as the variant without the mode, with the captured immutable mode. In immutable mode, adding an item to, or changing
+     * the amount of an item of, an invoice that is already COMMITTED on disk is refused. Invoices being created or still in DRAFT
+     * (including DRAFT invoices being committed by this call) are not affected.
+     */
+    List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
+                                             @Nullable final BillingEventSet billingEvents,
+                                             final Set<InvoiceTrackingModelDao> trackingIds,
+                                             final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                             @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                             final boolean returnCreatedInvoiceItems,
+                                             final boolean immutableMode,
+                                             final InternalCallContext context) throws InvoiceApiException;
+
     void setFutureAccountNotificationsForEmptyInvoice(final UUID accountId, final FutureAccountNotifications callbackDateTimePerSubscriptions,
                                                       final InternalCallContext context);
 
@@ -119,6 +133,13 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
     InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
                                         String transactionExternalKey, InvoicePaymentStatus status, InternalCallContext context) throws InvoiceApiException;
 
+    /**
+     * Same as {@link #createRefund(UUID, UUID, BigDecimal, boolean, Map, String, InvoicePaymentStatus, InternalCallContext)}, with the captured immutable mode.
+     * In immutable mode, an invoice adjustment on a COMMITTED invoice is refused (the whole transaction is rolled back).
+     */
+    InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
+                                        String transactionExternalKey, InvoicePaymentStatus status, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
+
     BigDecimal getRemainingAmountPaid(UUID invoicePaymentId, InternalTenantContext context);
 
     UUID getAccountIdFromInvoicePaymentId(UUID invoicePaymentId, InternalTenantContext context) throws InvoiceApiException;
@@ -177,6 +198,12 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
     void changeInvoiceStatus(UUID invoiceId, InvoiceStatus newState, InternalCallContext context) throws InvoiceApiException;
 
     /**
+     * Same as {@link #changeInvoiceStatus(UUID, InvoiceStatus, InternalCallContext)}, with the captured immutable mode.
+     * In immutable mode, voiding a COMMITTED invoice is refused.
+     */
+    void changeInvoiceStatus(UUID invoiceId, InvoiceStatus newState, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
+
+    /**
      * Save parent/child invoice relationship
      *
      * @param invoiceRelation the invoice relation object
@@ -214,6 +241,12 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      * @throws InvoiceApiException if any unexpected error occurs
      */
     void updateInvoiceItemAmount(UUID invoiceItemId, BigDecimal amount, InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Same as {@link #updateInvoiceItemAmount(UUID, BigDecimal, InternalCallContext)}, with the captured immutable mode.
+     * In immutable mode, the update is refused if the item belongs to a COMMITTED invoice.
+     */
+    void updateInvoiceItemAmount(UUID invoiceItemId, BigDecimal amount, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
 
     /**
      * Move a given child credit to the parent level
