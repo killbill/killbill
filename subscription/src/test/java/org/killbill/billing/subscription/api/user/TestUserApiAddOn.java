@@ -395,6 +395,45 @@ public class TestUserApiAddOn extends SubscriptionTestSuiteWithEmbeddedDB {
         assertListenerStatus();
     }
 
+    // See https://github.com/killbill/killbill/issues/2363
+    @Test(groups = "slow")
+    public void testCreateAddonAfterEarlierBPChangeToPlanWithAddonNonAvailable() throws SubscriptionBaseApiException {
+        final BillingPeriod term = BillingPeriod.MONTHLY;
+        final String priceList = PriceListSet.DEFAULT_PRICELIST_NAME;
+
+        // CREATE BP ON A PRODUCT THAT OFFERS THE ADDON
+        DefaultSubscriptionBase baseSubscription = testUtil.createSubscription(bundle, "Shotgun", term, priceList);
+
+        // CHANGE BP TO A PRODUCT THAT DOES NOT OFFER THE ADDON, THEN BACK
+        clock.addDays(1);
+        testListener.pushExpectedEvent(NextEvent.CHANGE);
+        baseSubscription.changePlan(new DefaultEntitlementSpecifier(new PlanPhaseSpecifier("Pistol", term, priceList)), callContext);
+        assertListenerStatus();
+
+        clock.addDays(1);
+        baseSubscription = (DefaultSubscriptionBase) subscriptionInternalApi.getSubscriptionFromId(baseSubscription.getId(), false, internalCallContext);
+        testListener.pushExpectedEvent(NextEvent.CHANGE);
+        baseSubscription.changePlan(new DefaultEntitlementSpecifier(new PlanPhaseSpecifier("Shotgun", term, priceList)), callContext);
+        assertListenerStatus();
+
+        // CREATE AO ONCE THE BP OFFERS IT AGAIN
+        clock.addDays(1);
+        DefaultSubscriptionBase aoSubscription = testUtil.createSubscription(bundle, "Telescopic-Scope", term, priceList);
+
+        // REFETCH AO SUBSCRIPTION: THE EARLIER BP CHANGE MUST NOT CANCEL IT
+        aoSubscription = (DefaultSubscriptionBase) subscriptionInternalApi.getSubscriptionFromId(aoSubscription.getId(), false, internalCallContext);
+        assertEquals(aoSubscription.getState(), EntitlementState.ACTIVE);
+        assertFalse(aoSubscription.isFutureCancelled());
+        assertNull(aoSubscription.getEndDate());
+        final List<SubscriptionBaseTransition> transitions = aoSubscription.getAllTransitions(false);
+        assertEquals(transitions.get(0).getTransitionType(), SubscriptionBaseTransitionType.CREATE);
+        for (final SubscriptionBaseTransition transition : transitions) {
+            assertFalse(transition.getTransitionType() == SubscriptionBaseTransitionType.CANCEL);
+        }
+
+        assertListenerStatus();
+    }
+
     @Test(groups = "slow")
     public void testAddonCreateWithBundleAlign() throws CatalogApiException, SubscriptionBaseApiException {
         final String aoProduct = "Telescopic-Scope";
