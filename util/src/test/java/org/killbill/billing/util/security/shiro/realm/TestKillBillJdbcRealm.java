@@ -135,6 +135,26 @@ public class TestKillBillJdbcRealm extends UtilTestSuiteWithEmbeddedDB {
     @Test(groups = "slow")
     public void testInvalidPermissions() {
         testInvalidPermissionScenario(List.of("account:credit:vvvv"));
+        // Empty or blank parts, rejected by Shiro's strict parsing (https://github.com/killbill/killbill/issues/2372)
+        testInvalidPermissionScenario(List.of(":credit"));
+        testInvalidPermissionScenario(List.of("account:credit,"));
+        testInvalidPermissionScenario(List.of("account:,credit"));
+        testInvalidPermissionScenario(List.of("account:credit,,charge"));
+        testInvalidPermissionScenario(List.of(",account:credit"));
+        testInvalidPermissionScenario(List.of("account: "));
+        testInvalidPermissionScenario(List.of(" :*"));
+        testInvalidPermissionScenario(List.of("   "));
+        testInvalidPermissionScenario(List.of("account:charge", "invoice:credit,"));
+    }
+
+    @Test(groups = "slow")
+    public void testValidPermissionsWithStrictParsing() throws SecurityApiException {
+        // A trailing ':' still means the whole group (and is stored as 'group:*')
+        securityApi.addRoleDefinition("strict1", List.of("account:"), callContext);
+        validateUserRoles(securityApi.getRoleDefinition("strict1", callContext), List.of("account:*"));
+
+        securityApi.addRoleDefinition("strict2", List.of("*:*", "invoice:credit,charge"), callContext);
+        validateUserRoles(securityApi.getRoleDefinition("strict2", callContext), List.of("*:*", "invoice:credit,charge"));
     }
 
     @Test(groups = "slow")
