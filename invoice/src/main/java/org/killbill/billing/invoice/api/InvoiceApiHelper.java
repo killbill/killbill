@@ -83,6 +83,19 @@ public class InvoiceApiHelper {
                                                                     final LinkedList<PluginProperty> inputProperties,
                                                                     final boolean insertItems,
                                                                     final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
+        return dispatchToInvoicePluginsAndInsertItems(accountId, isDryRun, withAccountLock, inputProperties, insertItems, false, contextMaybeWithoutAccountId);
+    }
+
+    /**
+     * Same as above, with the immutable mode captured by the caller, handed to the plugin guard.
+     */
+    public List<InvoiceItem> dispatchToInvoicePluginsAndInsertItems(final UUID accountId,
+                                                                    final boolean isDryRun,
+                                                                    final WithAccountLock withAccountLock,
+                                                                    final LinkedList<PluginProperty> inputProperties,
+                                                                    final boolean insertItems,
+                                                                    final boolean immutableMode,
+                                                                    final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
         // Invoked by User API call
         final LocalDate targetDate = null;
         final List<Invoice> existingInvoices = null;
@@ -114,7 +127,7 @@ public class InvoiceApiHelper {
                 for (final DefaultInvoice invoiceForPlugin : invoicesForPlugins) {
 
                     // Call plugin(s)
-                    final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoiceForPlugin, isDryRun, context, pluginProperties, targetDate, existingInvoices, isRescheduled, internalCallContext);
+                    final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoiceForPlugin, isDryRun, context, pluginProperties, targetDate, existingInvoices, isRescheduled, immutableMode, internalCallContext);
                     // Could be a bit weird for a plugin to keep updating properties for each invoice
                     pluginProperties = itemsResult.getPluginProperties();
 
