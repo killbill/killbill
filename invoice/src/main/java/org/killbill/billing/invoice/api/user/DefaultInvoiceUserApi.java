@@ -52,6 +52,7 @@ import org.killbill.billing.invoice.api.DryRunArguments;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceApiHelper;
+import org.killbill.billing.invoice.api.CorrectionInvoiceBuilder;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoicePayment;
@@ -59,6 +60,7 @@ import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.api.InvoiceUserApi;
 import org.killbill.billing.invoice.api.WithAccountLock;
 import org.killbill.billing.invoice.calculator.InvoiceCalculatorUtils;
+import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.dao.ImmutabilityGuard;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
@@ -107,6 +109,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     private final AccountInternalApi accountUserApi;
     private final TagInternalApi tagApi;
     private final InvoiceApiHelper invoiceApiHelper;
+    private final CorrectionInvoiceBuilder correctionInvoiceBuilder;
     private final HtmlInvoiceGenerator generator;
     private final InternalCallContextFactory internalCallContextFactory;
     private final BusOptimizer eventBus;
@@ -121,6 +124,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                                  final BusOptimizer eventBus,
                                  final TagInternalApi tagApi,
                                  final InvoiceApiHelper invoiceApiHelper,
+                                 final CorrectionInvoiceBuilder correctionInvoiceBuilder,
                                  final HtmlInvoiceGenerator generator,
                                  final CatalogInternalApi catalogInternalApi,
                                  final InternalCallContextFactory internalCallContextFactory) {
@@ -130,6 +134,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
         this.accountUserApi = accountUserApi;
         this.tagApi = tagApi;
         this.invoiceApiHelper = invoiceApiHelper;
+        this.correctionInvoiceBuilder = correctionInvoiceBuilder;
         this.generator = generator;
         this.catalogInternalApi = catalogInternalApi;
         this.internalCallContextFactory = internalCallContextFactory;
@@ -427,7 +432,18 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
             throw new InvoiceApiException(ErrorCode.INVOICE_ITEM_ADJUSTMENT_AMOUNT_SHOULD_BE_POSITIVE, amount);
         }
 
+        final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, context);
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContext);
+
         final WithAccountLock withAccountLock = new WithAccountLock() {
+            private CorrectionDescriptor correctionDescriptor;
+
+            @Override
+            public CorrectionDescriptor getCorrectionDescriptor() {
+                return correctionDescriptor;
+            }
+
             @Override
             public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
 
@@ -441,6 +457,25 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                     throw new InvoiceApiException(ErrorCode.CURRENCY_INVALID, currency, invoice.getCurrency());
                 }
 
+                if (immutableMode && InvoiceStatus.COMMITTED == invoice.getStatus()) {
+                    // The COMMITTED invoice is left untouched: the adjustment goes on a new COMMITTED correction invoice
+                    final CorrectionInvoiceBuilder.CorrectionInvoice correction = correctionInvoiceBuilder.build(invoice,
+                                                                                                                 invoiceItemId,
+                                                                                                                 amount,
+                                                                                                                 currency,
+                                                                                                                 effectiveDate,
+                                                                                                                 description,
+                                                                                                                 itemDetails,
+                                                                                                                 immutableMode,
+                                                                                                                 internalCallContext);
+                    if (correction == null) {
+                        // Nothing to adjust
+                        return List.<DefaultInvoice>of();
+                    }
+                    correctionDescriptor = correction.getDescriptor();
+                    return List.<DefaultInvoice>of(correction.getInvoice());
+                }
+
                 final InvoiceItem adjustmentItem = invoiceApiHelper.createAdjustmentItem(invoice,
                                                                                          invoiceItemId,
                                                                                          amount,
@@ -448,7 +483,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                                                                                          effectiveDate,
                                                                                          description,
                                                                                          itemDetails,
-                                                                                         internalCallContextFactory.createInternalCallContext(accountId, context));
+                                                                                         internalCallContext);
                 if (adjustmentItem != null) {
                     invoice.addInvoiceItem(adjustmentItem);
                 }

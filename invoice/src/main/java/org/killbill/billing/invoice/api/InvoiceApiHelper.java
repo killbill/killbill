@@ -39,6 +39,7 @@ import org.killbill.billing.catalog.api.Currency;
 import org.killbill.billing.invoice.InvoicePluginDispatcher;
 import org.killbill.billing.invoice.InvoicePluginDispatcher.AdditionalInvoiceItemsResult;
 import org.killbill.billing.invoice.InvoicePluginDispatcher.PriorCallResult;
+import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.dao.ExistingInvoiceMetadata;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
@@ -149,7 +150,13 @@ public class InvoiceApiHelper {
 
                 final ExistingInvoiceMetadata existingInvoiceMetadata = new ExistingInvoiceMetadata(invoices);
 
-                final List<InvoiceItemModelDao> createdInvoiceItems = dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
+                final CorrectionDescriptor correctionDescriptor = withAccountLock.getCorrectionDescriptor();
+                final List<InvoiceItemModelDao> createdInvoiceItems;
+                if (correctionDescriptor != null && !invoiceModelDaos.isEmpty()) {
+                    createdInvoiceItems = dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, correctionDescriptor, internalCallContext);
+                } else {
+                    createdInvoiceItems = dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
+                }
                 success = true;
 
                 return fromInvoiceItemModelDao(createdInvoiceItems);
