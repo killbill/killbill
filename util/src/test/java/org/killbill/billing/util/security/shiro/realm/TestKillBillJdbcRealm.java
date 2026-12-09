@@ -17,6 +17,7 @@
 
 package org.killbill.billing.util.security.shiro.realm;
 
+import java.sql.Timestamp;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -121,6 +122,34 @@ public class TestKillBillJdbcRealm extends UtilTestSuiteWithEmbeddedDB {
         } catch (final AuthenticationException e) {
         }
 
+    }
+
+    @Test(groups = "slow", description = "Passwords hashed by Kill Bill with Shiro 2.x still match with Shiro 3.x")
+    public void testAuthenticationWithPasswordHashedWithShiro221() {
+        // Hashed with Shiro 2.2.1, as DefaultUserDao does, with the default 200000 iterations (see Shiro221FixtureGenerator.java.txt)
+        final String username = "shiro221";
+        final String password = "shiro-2.2.1-password";
+        final String passwordSalt = "c2hpcm8tMi4yLjEtZml4dHVyZS1zYWx0";
+        final String hashedPassword = "vkhxwKD1b8Az5Kb+0s9dSxB8QN9Ty38tvlU8X0LtmiJqbFEOM1U4qIWAE0B8EBnJWXdZvO1fi8R8ibLpbVKGjQ==";
+        dbi.withHandle(handle -> {
+            handle.execute("insert into users (username, password, password_salt, is_active, created_date, created_by) values (?, ?, ?, ?, ?, ?)",
+                           username,
+                           hashedPassword,
+                           passwordSalt,
+                           true,
+                           new Timestamp(System.currentTimeMillis()),
+                           "test");
+            return null;
+        });
+
+        final DelegatingSubject subject = new DelegatingSubject(securityManager);
+        securityManager.login(subject, new UsernamePasswordToken(username, password));
+
+        try {
+            securityManager.login(subject, new UsernamePasswordToken(username, "somethingelse"));
+            Assert.fail("Should not succeed to login with an incorrect password");
+        } catch (final AuthenticationException e) {
+        }
     }
 
     @Test(groups = "slow")

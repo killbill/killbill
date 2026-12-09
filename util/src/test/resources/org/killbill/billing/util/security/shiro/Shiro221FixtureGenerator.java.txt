@@ -1,0 +1,36 @@
+// Generates the Shiro 2.2.1 fixtures in this folder (killbill/killbill#2372). Run against the Shiro 2.2.1 jars:
+//   javac -cp <shiro 2.2.1 jars> Shiro221FixtureGenerator.java && java -cp <shiro 2.2.1 jars>:. Shiro221FixtureGenerator <output folder>
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import org.apache.shiro.crypto.hash.SimpleHash;
+import org.apache.shiro.lang.io.DefaultSerializer;
+import org.apache.shiro.session.mgt.SimpleSession;
+import org.apache.shiro.subject.SimplePrincipalCollection;
+import org.apache.shiro.subject.support.DefaultSubjectContext;
+
+public class Shiro221FixtureGenerator {
+    public static void main(String[] args) throws Exception {
+        Path out = Paths.get(args[0]);
+        Files.createDirectories(out);
+        SimpleSession session = new SimpleSession("10.1.2.3");
+        session.setId("2c9cb9a6-6a0b-4f2a-8a43-5d5d0e4f6e2a");
+        session.setStartTimestamp(new Date(1767225600000L)); // 2026-01-01T00:00:00Z
+        session.setLastAccessTime(new Date(1767225900000L)); // 2026-01-01T00:05:00Z
+        session.setTimeout(3600000L);
+        session.setAttribute(DefaultSubjectContext.PRINCIPALS_SESSION_KEY, new SimplePrincipalCollection("pierre", "KillBillJdbcRealm"));
+        session.setAttribute(DefaultSubjectContext.AUTHENTICATED_SESSION_KEY, Boolean.TRUE);
+        // JDBC (SessionModelDao#serializeSessionData): attributes only, with Shiro's DefaultSerializer
+        Map<Object, Object> attributes = new HashMap<>();
+        for (Object key : session.getAttributeKeys()) attributes.put(key, session.getAttribute(key));
+        Files.write(out.resolve("shiro-2.2.1-session-attributes.ser"), new DefaultSerializer<Map>().serialize(attributes));
+        // Redis (Redisson SerializationCodec): the whole session, with Java serialization
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(bos)) { oos.writeObject(session); }
+        Files.write(out.resolve("shiro-2.2.1-session.ser"), bos.toByteArray());
+        // Password (DefaultUserDao#addUser, 200000 iterations = default org.killbill.security.shiroNbHashIterations)
+        String salt = "c2hpcm8tMi4yLjEtZml4dHVyZS1zYWx0";
+        System.out.println("salt=" + salt);
+        System.out.println("hash=" + new SimpleHash("SHA-512", "shiro-2.2.1-password", salt, 200000).toBase64());
+    }
+}
