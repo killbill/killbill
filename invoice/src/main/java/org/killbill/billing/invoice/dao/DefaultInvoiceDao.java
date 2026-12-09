@@ -1227,6 +1227,11 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
     @Override
     public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final InternalCallContext context) throws InvoiceApiException {
+        deleteCBA(accountId, invoiceId, invoiceItemId, false, context);
+    }
+
+    @Override
+    public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
         final List<CustomField> invoiceCustomFields = getInvoiceCustomFields(context);
         final List<Tag> invoicesTags = getInvoicesTags(context);
         final Set<UUID> invoiceIds = new HashSet<>();
@@ -1264,6 +1269,9 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
                 // In case this is a credit invoice (pure credit, or mixed), we allow to 'delete' credit generation
                 if (creditItem != null) { /* Credit Invoice */
+                    // Rewrites the CREDIT_ADJ item (commercial content): must be refused before anything is reclaimed or written
+                    ImmutabilityGuard.assertWritable(invoice, WriteKind.DELETE_CBA, immutableMode);
+
                     final BigDecimal accountCBA = cbaDao.getAccountCBAFromTransaction(entitySqlDaoWrapperFactory, context);
                     // If we don't have enough credit left on the account, we reclaim what is necessary
                     if (accountCBA.compareTo(cbaItem.getAmount()) < 0) {

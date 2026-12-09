@@ -177,6 +177,12 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      */
     void deleteCBA(UUID accountId, UUID invoiceId, UUID invoiceItemId, InternalCallContext context) throws InvoiceApiException;
 
+    /**
+     * Same as {@link #deleteCBA(UUID, UUID, UUID, InternalCallContext)}, with the captured immutable mode. In immutable mode, deleting
+     * generated credit (which rewrites the CREDIT_ADJ item of the COMMITTED invoice) is refused; deleting consumed credit (settlement) is not.
+     */
+    void deleteCBA(UUID accountId, UUID invoiceId, UUID invoiceItemId, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
+
     void notifyOfPaymentInit(InvoicePaymentModelDao invoicePayment, UUID paymentAttemptId, InternalCallContext context);
 
     void notifyOfPaymentCompletion(InvoicePaymentModelDao invoicePayment, UUID paymentAttemptId, InternalCallContext context);

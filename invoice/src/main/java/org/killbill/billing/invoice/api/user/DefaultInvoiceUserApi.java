@@ -476,7 +476,10 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
 
     @Override
     public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final CallContext context) throws InvoiceApiException {
-        dao.deleteCBA(accountId, invoiceId, invoiceItemId, internalCallContextFactory.createInternalCallContext(accountId, context));
+        final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, context);
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContext);
+        dao.deleteCBA(accountId, invoiceId, invoiceItemId, immutableMode, internalCallContext);
     }
 
     @Override

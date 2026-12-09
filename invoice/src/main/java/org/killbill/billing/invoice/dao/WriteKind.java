@@ -24,7 +24,7 @@ package org.killbill.billing.invoice.dao;
 public enum WriteKind {
     ADD_ITEM,
     UPDATE_ITEM_AMOUNT,
-    // Reserved: wired by the deleteCBA funnel in a later task
+    // Deletion of generated credit, which rewrites the CREDIT_ADJ item (deleteCBA)
     DELETE_CBA,
     VOID
 }

@@ -469,6 +469,11 @@ public class MockInvoiceDao extends MockEntityDaoBase<InvoiceModelDao, Invoice, 
     }
 
     @Override
+    public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public void changeInvoiceStatus(final UUID invoiceId, final InvoiceStatus newState, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
         throw new UnsupportedOperationException();
     }
