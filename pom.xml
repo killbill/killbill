@@ -22,7 +22,7 @@
     <parent>
         <groupId>org.kill-bill.billing</groupId>
         <artifactId>killbill-oss-parent</artifactId>
-        <version>0.147.36</version>
+        <version>0.147.37-acd658c-SNAPSHOT</version>
     </parent>
     <artifactId>killbill</artifactId>
     <version>0.25.8-SNAPSHOT</version>
@@ -64,10 +64,6 @@
         <killbill.version>${project.version}</killbill.version>
         <main.basedir>${project.basedir}</main.basedir>
         <repository.cloudsmith.repo>killbill</repository.cloudsmith.repo>
-        <!-- TODO killbill/killbill#2372: temporary overrides to test Shiro 3.x against the released killbill-oss-parent.
-             Remove once killbill-oss-parent ships them (killbill/killbill-oss-parent#1050). -->
-        <shiro.version>3.0.2</shiro.version>
-        <slf4j.version>2.0.20</slf4j.version>
     </properties>
     <dependencyManagement>
         <dependencies>
