@@ -882,6 +882,10 @@ public class DefaultSubscriptionDao extends EntityDaoBase<SubscriptionBundleMode
 
                     SubscriptionBaseEvent baseTriggerEventForAddOnCancellation = baseCancellationEvent;
                     for (final ApiEventChange baseChangeEvent : baseChangeEvents) {
+                        // A base change that took effect before the ADD_ON started cannot cancel it
+                        if (baseChangeEvent.getEffectiveDate().isBefore(reloaded.getStartDate())) {
+                            continue;
+                        }
                         final Plan basePlan = catalog.findPlan(baseChangeEvent.getEventPlan(), baseChangeEvent.getEffectiveDate(), cur.getAlignStartDate());
                         final Product baseProduct = basePlan.getProduct();
 
