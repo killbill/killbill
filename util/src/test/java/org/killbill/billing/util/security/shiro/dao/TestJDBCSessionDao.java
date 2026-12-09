@@ -56,11 +56,11 @@ public class TestJDBCSessionDao extends UtilTestSuiteWithEmbeddedDB {
         Assert.assertEquals(retrievedSession, session);
 
         // Update
-        final String newHost = UUID.randomUUID().toString();
-        Assert.assertNotEquals(retrievedSession.getHost(), newHost);
-        session.setHost(newHost);
+        // Shiro 3.x: the host can no longer be changed after creation, update the timeout instead
+        final long newTimeout = retrievedSession.getTimeout() + 1000L;
+        session.setTimeout(newTimeout);
         jdbcSessionDao.doUpdate(session);
-        Assert.assertEquals(jdbcSessionDao.doReadSession(sessionId).getHost(), newHost);
+        Assert.assertEquals(jdbcSessionDao.doReadSession(sessionId).getTimeout(), newTimeout);
 
         // Delete
         jdbcSessionDao.doDelete(session);
@@ -68,11 +68,9 @@ public class TestJDBCSessionDao extends UtilTestSuiteWithEmbeddedDB {
     }
 
     private SimpleSession createSession() {
-        final SimpleSession simpleSession = new SimpleSession();
-        simpleSession.setStartTimestamp(new Date(System.currentTimeMillis() - 5000));
+        final SimpleSession simpleSession = new SimpleSession(UUID.randomUUID().toString(), new Date(System.currentTimeMillis() - 5000));
         simpleSession.setLastAccessTime(new Date(System.currentTimeMillis()));
         simpleSession.setTimeout(493934L);
-        simpleSession.setHost(UUID.randomUUID().toString());
         simpleSession.setAttribute(UUID.randomUUID().toString(), Short.MIN_VALUE);
         simpleSession.setAttribute(UUID.randomUUID().toString(), Integer.MIN_VALUE);
         simpleSession.setAttribute(UUID.randomUUID().toString(), Long.MIN_VALUE);

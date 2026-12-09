@@ -31,11 +31,9 @@ public class TestSessionModelDao extends UtilTestSuiteNoDB {
 
     @Test(groups = "fast")
     public void testRoundTrip() throws Exception {
-        final SimpleSession simpleSession = new SimpleSession();
-        simpleSession.setStartTimestamp(new Date(System.currentTimeMillis() - 5000));
+        final SimpleSession simpleSession = new SimpleSession(UUID.randomUUID().toString(), new Date(System.currentTimeMillis() - 5000));
         simpleSession.setLastAccessTime(new Date(System.currentTimeMillis()));
         simpleSession.setTimeout(493934L);
-        simpleSession.setHost(UUID.randomUUID().toString());
         simpleSession.setAttribute(UUID.randomUUID(), Short.MIN_VALUE);
         simpleSession.setAttribute(UUID.randomUUID(), Integer.MIN_VALUE);
         simpleSession.setAttribute(UUID.randomUUID(), Long.MIN_VALUE);

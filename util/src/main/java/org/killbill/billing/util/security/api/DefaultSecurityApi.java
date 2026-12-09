@@ -42,7 +42,8 @@ import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.realm.AuthorizingRealm;
 import org.apache.shiro.realm.Realm;
 import org.apache.shiro.session.UnknownSessionException;
-import org.apache.shiro.subject.SimplePrincipalCollection;
+import org.apache.shiro.subject.ImmutablePrincipalCollection;
+import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.subject.Subject;
 import org.killbill.billing.ErrorCode;
 import org.killbill.billing.security.Logical;
@@ -337,8 +338,9 @@ public class DefaultSecurityApi implements SecurityApi {
                 .orElse(null);
 
         if (killBillJdbcRealm != null) {
-            final SimplePrincipalCollection principals = new SimplePrincipalCollection();
-            principals.add(username, killBillJdbcRealm.getName());
+            // Shiro 3.x: authenticated subjects carry an ImmutablePrincipalCollection (see SimpleAuthenticationInfo) and
+            // SimplePrincipalCollection#equals only matches its own type: the cache key must be built the same way
+            final PrincipalCollection principals = ImmutablePrincipalCollection.ofSinglePrincipal(username, killBillJdbcRealm.getName());
             killBillJdbcRealm.clearCachedAuthorizationInfo(principals);
         }
     }
