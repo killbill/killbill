@@ -290,6 +290,14 @@ public class DefaultSecurityApi implements SecurityApi {
             if (permissionParts.length != 1 && permissionParts.length != 2) {
                 throw new SecurityApiException(ErrorCode.SECURITY_INVALID_PERMISSIONS, curPerm);
             }
+            // Reject empty or blank parts (e.g. ':read', 'account:credit,', ' :*'): Shiro's strict parsing
+            // (shiro.authz.strictConfig, the default starting with Shiro 3.1) fails on them when the permission is checked,
+            // see https://github.com/killbill/killbill/issues/2372
+            for (final String permissionPart : permissionParts) {
+                if (hasBlankSubpart(permissionPart)) {
+                    throw new SecurityApiException(ErrorCode.SECURITY_INVALID_PERMISSIONS, curPerm);
+                }
+            }
 
             Set<String> groupPermissions = groupToValues.get(permissionParts[0]);
             if (groupPermissions == null) {
@@ -311,6 +319,15 @@ public class DefaultSecurityApi implements SecurityApi {
             }
         }
         return expandedPermissions;
+    }
+
+    private static boolean hasBlankSubpart(final String permissionPart) {
+        for (final String subpart : permissionPart.split(",", -1)) {
+            if (subpart.isBlank()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
