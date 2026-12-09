@@ -17,12 +17,19 @@
 package org.killbill.billing.util.security.shiro.dao;
 
 import java.io.Serializable;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.sql.Timestamp;
 import java.util.Date;
+import java.util.Set;
 import java.util.UUID;
 
 import org.apache.shiro.session.Session;
 import org.apache.shiro.session.mgt.SimpleSession;
+import org.apache.shiro.subject.PrincipalCollection;
+import org.apache.shiro.subject.support.DefaultSubjectContext;
 import org.killbill.billing.util.UtilTestSuiteWithEmbeddedDB;
+import org.killbill.commons.utils.io.Resources;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -65,6 +72,34 @@ public class TestJDBCSessionDao extends UtilTestSuiteWithEmbeddedDB {
         // Delete
         jdbcSessionDao.doDelete(session);
         Assert.assertNull(jdbcSessionDao.doReadSession(session.getId()));
+    }
+
+    @Test(groups = "slow", description = "Sessions stored by Kill Bill with Shiro 2.x can be read with Shiro 3.x (rolling upgrades)")
+    public void testReadSessionStoredWithShiro221() throws Exception {
+        // Attributes serialized by SessionModelDao with Shiro 2.2.1 (see Shiro221FixtureGenerator.java.txt)
+        final byte[] sessionData = Files.readAllBytes(Paths.get(Resources.getResource("org/killbill/billing/util/security/shiro/shiro-2.2.1-session-attributes.ser").toURI()));
+        final String sessionId = UUID.randomUUID().toString();
+        dbi.withHandle(handle -> {
+            handle.execute("insert into sessions (id, start_timestamp, last_access_time, timeout, host, session_data) values (?, ?, ?, ?, ?, ?)",
+                           sessionId,
+                           new Timestamp(1767225600000L),
+                           new Timestamp(1767225900000L),
+                           3600000,
+                           "10.1.2.3",
+                           sessionData);
+            return null;
+        });
+
+        final JDBCSessionDao jdbcSessionDao = new JDBCSessionDao(dbi, roDbi);
+        final Session session = jdbcSessionDao.doReadSession(sessionId);
+        Assert.assertNotNull(session);
+        Assert.assertEquals(session.getId(), sessionId);
+        Assert.assertEquals(session.getHost(), "10.1.2.3");
+        Assert.assertEquals(session.getTimeout(), 3600000L);
+        Assert.assertEquals(session.getAttribute(DefaultSubjectContext.AUTHENTICATED_SESSION_KEY), Boolean.TRUE);
+        final PrincipalCollection principals = (PrincipalCollection) session.getAttribute(DefaultSubjectContext.PRINCIPALS_SESSION_KEY);
+        Assert.assertEquals(principals.getPrimaryPrincipal(), "pierre");
+        Assert.assertEquals(principals.getRealmNames(), Set.of("KillBillJdbcRealm"));
     }
 
     private SimpleSession createSession() {
