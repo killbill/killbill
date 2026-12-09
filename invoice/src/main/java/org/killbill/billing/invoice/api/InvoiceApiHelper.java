@@ -193,6 +193,22 @@ public class InvoiceApiHelper {
                                             final String description,
                                             @Nullable final String itemDetails,
                                             final InternalCallContext context) throws InvoiceApiException {
+        return createAdjustmentItem(invoiceToBeAdjusted, invoiceToBeAdjusted.getId(), invoiceItemId, positiveAdjAmount, currency, effectiveDate, description, itemDetails, context);
+    }
+
+    /**
+     * Same as above, but the adjustment is created on targetInvoiceId (e.g. a correction invoice), while the item and the
+     * maximum adjustable amount are validated against invoiceToBeAdjusted.
+     */
+    public InvoiceItem createAdjustmentItem(final Invoice invoiceToBeAdjusted,
+                                            final UUID targetInvoiceId,
+                                            final UUID invoiceItemId,
+                                            @Nullable final BigDecimal positiveAdjAmount,
+                                            @Nullable final Currency currency,
+                                            final LocalDate effectiveDate,
+                                            final String description,
+                                            @Nullable final String itemDetails,
+                                            final InternalCallContext context) throws InvoiceApiException {
 
         final InvoiceItem invoiceItemToBeAdjusted = invoiceToBeAdjusted.getInvoiceItems().stream()
                 .filter(input -> input.getId().equals(invoiceItemId))
@@ -222,7 +238,7 @@ public class InvoiceApiHelper {
 
         return new InvoiceItemCatalogBase(UUIDs.randomUUID(),
                                           context.getCreatedDate(),
-                                          invoiceItemToBeAdjusted.getInvoiceId(),
+                                          targetInvoiceId,
                                           invoiceItemToBeAdjusted.getAccountId(),
                                           null,
                                           null,
