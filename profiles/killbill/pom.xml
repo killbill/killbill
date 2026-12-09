@@ -156,6 +156,8 @@
         <dependency>
             <groupId>org.apache.shiro</groupId>
             <artifactId>shiro-guice</artifactId>
+            <!-- TODO killbill/killbill#2372: oss-parent only manages the jakarta classifier -->
+            <version>${shiro.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.shiro</groupId>
@@ -164,6 +166,8 @@
         <dependency>
             <groupId>org.apache.shiro</groupId>
             <artifactId>shiro-web</artifactId>
+            <!-- TODO killbill/killbill#2372: oss-parent only manages the jakarta classifier -->
+            <version>${shiro.version}</version>
         </dependency>
         <dependency>
             <groupId>org.awaitility</groupId>
