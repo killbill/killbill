@@ -29,8 +29,11 @@ import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.AuthorizationException;
+import org.apache.shiro.cache.MemoryConstrainedCacheManager;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.mgt.SecurityManager;
+import org.apache.shiro.subject.PrincipalCollection;
+import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.subject.support.DelegatingSubject;
 import org.apache.shiro.util.ThreadContext;
@@ -278,6 +281,37 @@ public class TestKillBillJdbcRealm extends UtilTestSuiteWithEmbeddedDB {
             newSubject.checkPermission(Permission.TAG_CAN_CREATE_TAG_DEFINITION.toString());
             Assert.fail("Subject should not have rights to create tag definitions");
         } catch (AuthorizationException e) {
+        }
+    }
+
+    @Test(groups = "slow", description = "Role changes also apply to sessions created by Shiro 2.x, whose principals are a SimplePrincipalCollection")
+    public void testUpdateUserRolesWithLegacyPrincipals() throws SecurityApiException {
+        securityApi.addRoleDefinition("legacyFull", List.of("account:*", "tag:*"), callContext);
+        securityApi.addRoleDefinition("legacyRestricted", List.of("account:*"), callContext);
+
+        final String username = "legacy";
+        securityApi.addUserRoles(username, "legacyPassword", List.of("legacyFull"), callContext);
+
+        final KillBillJdbcRealm killBillJdbcRealm = (KillBillJdbcRealm) realms.stream()
+                                                                         .filter(realm -> realm instanceof KillBillJdbcRealm)
+                                                                         .findFirst()
+                                                                         .orElseThrow();
+        // The realm has no cache manager in this suite: give it one for this test only
+        killBillJdbcRealm.setCacheManager(new MemoryConstrainedCacheManager());
+        try {
+            // What a session serialized by Shiro 2.2.1 holds once restored (see TestJDBCSessionDao#testReadSessionStoredWithShiro221)
+            final PrincipalCollection legacyPrincipals = new SimplePrincipalCollection(username, killBillJdbcRealm.getName());
+            Assert.assertTrue(killBillJdbcRealm.isPermitted(legacyPrincipals, Permission.TAG_CAN_CREATE_TAG_DEFINITION.toString()));
+            Assert.assertNotNull(killBillJdbcRealm.getAuthorizationCache().get(legacyPrincipals));
+
+            securityApi.updateUserRoles(username, List.of("legacyRestricted"), callContext);
+
+            Assert.assertNull(killBillJdbcRealm.getAuthorizationCache().get(legacyPrincipals));
+            Assert.assertTrue(killBillJdbcRealm.isPermitted(legacyPrincipals, Permission.ACCOUNT_CAN_CHARGE.toString()));
+            Assert.assertFalse(killBillJdbcRealm.isPermitted(legacyPrincipals, Permission.TAG_CAN_CREATE_TAG_DEFINITION.toString()));
+        } finally {
+            killBillJdbcRealm.setAuthorizationCache(null);
+            killBillJdbcRealm.setCacheManager(null);
         }
     }
 

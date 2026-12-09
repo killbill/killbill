@@ -44,6 +44,7 @@ import org.apache.shiro.realm.Realm;
 import org.apache.shiro.session.UnknownSessionException;
 import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.PrincipalCollection;
+import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.apache.shiro.subject.Subject;
 import org.killbill.billing.ErrorCode;
 import org.killbill.billing.security.Logical;
@@ -359,6 +360,9 @@ public class DefaultSecurityApi implements SecurityApi {
             // SimplePrincipalCollection#equals only matches its own type: the cache key must be built the same way
             final PrincipalCollection principals = ImmutablePrincipalCollection.ofSinglePrincipal(username, killBillJdbcRealm.getName());
             killBillJdbcRealm.clearCachedAuthorizationInfo(principals);
+            // Sessions created by Shiro 2.x still carry a SimplePrincipalCollection once restored, and are cached under that key
+            final PrincipalCollection legacyPrincipals = new SimplePrincipalCollection(username, killBillJdbcRealm.getName());
+            killBillJdbcRealm.clearCachedAuthorizationInfo(legacyPrincipals);
         }
     }
 
