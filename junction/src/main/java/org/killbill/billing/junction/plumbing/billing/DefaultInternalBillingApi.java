@@ -295,7 +295,7 @@ public class DefaultInternalBillingApi implements BillingInternalApi {
                  billingTransitions.get(0).getType() != SubscriptionBaseTransitionType.TRANSFER)) {
                 log.warn("Skipping billing events for subscription " + subscription.getId() + ": Does not start with a valid CREATE transition");
                 skipSubscriptionsSet.add(subscription.getId());
-                return;
+                continue;
             }
 
             Integer overridenBCD = null;
