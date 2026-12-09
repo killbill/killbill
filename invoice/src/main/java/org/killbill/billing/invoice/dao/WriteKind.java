@@ -21,7 +21,7 @@ package org.killbill.billing.invoice.dao;
  * Writes that modify the commercial content of an invoice. Settlement writes (payments, CBA generation/consumption)
  * are intentionally not part of this set.
  */
-enum WriteKind {
+public enum WriteKind {
     ADD_ITEM,
     UPDATE_ITEM_AMOUNT,
     // Reserved: wired by the deleteCBA funnel in a later task

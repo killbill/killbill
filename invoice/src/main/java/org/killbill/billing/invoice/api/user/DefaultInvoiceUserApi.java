@@ -59,9 +59,11 @@ import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.api.InvoiceUserApi;
 import org.killbill.billing.invoice.api.WithAccountLock;
 import org.killbill.billing.invoice.calculator.InvoiceCalculatorUtils;
+import org.killbill.billing.invoice.dao.ImmutabilityGuard;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
+import org.killbill.billing.invoice.dao.WriteKind;
 import org.killbill.billing.invoice.model.CreditAdjInvoiceItem;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.SearchInvoice;
@@ -79,6 +81,7 @@ import org.killbill.billing.util.audit.AuditLogWithHistory;
 import org.killbill.billing.util.callcontext.CallContext;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
 import org.killbill.billing.util.callcontext.TenantContext;
+import org.killbill.billing.util.config.definition.InvoiceConfig;
 import org.killbill.billing.util.entity.Pagination;
 import org.killbill.billing.util.entity.dao.DefaultPaginationHelper.SourcePaginationBuilder;
 import org.killbill.billing.util.optimizer.BusOptimizer;
@@ -99,6 +102,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     private static final String INVOICE_OPERATION = "INVOICE_OPERATION";
 
     private final InvoiceDao dao;
+    private final InvoiceConfig invoiceConfig;
     private final InvoiceDispatcher dispatcher;
     private final AccountInternalApi accountUserApi;
     private final TagInternalApi tagApi;
@@ -111,6 +115,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
 
     @Inject
     public DefaultInvoiceUserApi(final InvoiceDao dao,
+                                 final InvoiceConfig invoiceConfig,
                                  final InvoiceDispatcher dispatcher,
                                  final AccountInternalApi accountUserApi,
                                  final BusOptimizer eventBus,
@@ -120,6 +125,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                                  final CatalogInternalApi catalogInternalApi,
                                  final InternalCallContextFactory internalCallContextFactory) {
         this.dao = dao;
+        this.invoiceConfig = invoiceConfig;
         this.dispatcher = dispatcher;
         this.accountUserApi = accountUserApi;
         this.tagApi = tagApi;
@@ -774,11 +780,16 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     public void voidInvoice(final UUID invoiceId, final CallContext context) throws InvoiceApiException {
 
         final UUID accountId = getInvoiceInternal(invoiceId, context).getAccountId();
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContextFactory.createInternalTenantContext(invoiceId, ObjectType.INVOICE, context));
         final WithAccountLock withAccountLock = new WithAccountLock() {
             @Override
             public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
                 final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(invoiceId, ObjectType.INVOICE, context);
                 final InvoiceModelDao rawInvoice = dao.getById(invoiceId, true, internalCallContext);
+                // Immutable COMMITTED restriction first, so that 4034 takes precedence over the business-specific void restrictions
+                // (the DAO guard in changeInvoiceStatus remains as defensive enforcement)
+                ImmutabilityGuard.assertWritable(rawInvoice, WriteKind.VOID, immutableMode);
                 if (rawInvoice.getStatus() == InvoiceStatus.COMMITTED) {
                     checkInvoiceNotRepaired(rawInvoice);
                     checkInvoiceDoesContainUsedGeneratedCredit(accountId, rawInvoice, context);
@@ -787,7 +798,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                 final Invoice currentInvoice = new DefaultInvoice(rawInvoice, getCatalogSafelyForPrettyNames(internalCallContext));
                 checkInvoiceNotPaid(currentInvoice);
 
-                dao.changeInvoiceStatus(invoiceId, InvoiceStatus.VOID, internalCallContext);
+                dao.changeInvoiceStatus(invoiceId, InvoiceStatus.VOID, immutableMode, internalCallContext);
 
                 final DefaultInvoice invoice = getInvoiceInternal(invoiceId, context);
                 return List.of(invoice);

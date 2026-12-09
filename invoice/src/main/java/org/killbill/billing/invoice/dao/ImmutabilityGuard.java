@@ -28,7 +28,7 @@ import org.killbill.billing.invoice.api.InvoiceStatus;
  * <p>
  * The mode is captured by the caller at the logical operation entry and handed in: this class never reads the configuration.
  */
-final class ImmutabilityGuard {
+public final class ImmutabilityGuard {
 
     private ImmutabilityGuard() {}
 
@@ -38,9 +38,9 @@ final class ImmutabilityGuard {
      * @param kind                the kind of write
      * @param immutableMode       the captured mode
      */
-    static void assertWritable(@Nullable final InvoiceModelDao onDiskInvoiceOrNull,
-                               final WriteKind kind,
-                               final boolean immutableMode) throws InvoiceApiException {
+    public static void assertWritable(@Nullable final InvoiceModelDao onDiskInvoiceOrNull,
+                                      final WriteKind kind,
+                                      final boolean immutableMode) throws InvoiceApiException {
         if (!immutableMode || onDiskInvoiceOrNull == null || onDiskInvoiceOrNull.getStatus() != InvoiceStatus.COMMITTED) {
             return;
         }
