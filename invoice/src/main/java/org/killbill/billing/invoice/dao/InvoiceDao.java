@@ -67,6 +67,19 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
                                              final boolean immutableMode,
                                              final InternalCallContext context) throws InvoiceApiException;
 
+    /**
+     * Same as the variant with the mode, using the mode captured by the descriptor. The correction invoice identified by the descriptor
+     * must be created by this call; the correction event is persisted in the same transaction (the creation event of that invoice is tagged).
+     */
+    List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
+                                             @Nullable final BillingEventSet billingEvents,
+                                             final Set<InvoiceTrackingModelDao> trackingIds,
+                                             final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                             @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                             final boolean returnCreatedInvoiceItems,
+                                             final CorrectionDescriptor correctionDescriptor,
+                                             final InternalCallContext context) throws InvoiceApiException;
+
     void setFutureAccountNotificationsForEmptyInvoice(final UUID accountId, final FutureAccountNotifications callbackDateTimePerSubscriptions,
                                                       final InternalCallContext context);
 
