@@ -82,7 +82,7 @@ import io.jsonwebtoken.JwsHeader;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SigningKeyResolverAdapter;
+import io.jsonwebtoken.LocatorAdapter;
 import io.jsonwebtoken.security.SignatureException;
 
 /**
@@ -162,15 +162,9 @@ public class KillBillCognitoRealm extends AuthorizingRealm {
                                  }
                              })
                              .clockSkewSeconds(securityConfig.getShiroCognitoAllowedClockSkew().getMillis() / 1000)
-                             // FIXME : Watchout this during review.
-                             //   Deprecation Notice
-                             //   This method has been deprecated as of JJWT version 0.12.0 because it only supports
-                             //   key location for JWSs (signed JWTs) instead of both signed (JWS) and encrypted (JWE)
-                             //   scenarios. Use the keyLocator method instead to ensure a locator that can work for
-                             //   both JWS and JWE inputs. This method will be removed for the 1.0 release.
-                             .setSigningKeyResolver(new SigningKeyResolverAdapter() {
+                             .keyLocator(new LocatorAdapter<Key>() {
                                  @Override
-                                 public Key resolveSigningKey(final JwsHeader header, final Claims claims) {
+                                 protected Key locate(final JwsHeader header) {
                                      return getSigningKey(header.getKeyId());
                                  }
                              })
