@@ -863,14 +863,28 @@ public class InvoiceResource extends JaxRsResourceBase {
 
     @TimedResource
     @GET
-    @Path("/" + INVOICE_MP_TEMPLATE + "/{locale:" + ANYTHING_PATTERN + "}/")
+    @Path("/" + INVOICE_MP_TEMPLATE)
     @Produces(TEXT_HTML)
     @Operation(summary = "Retrieves the manualPay invoice template for the tenant")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "successful operation", content = @Content(mediaType = TEXT_HTML, schema = @Schema(implementation = String.class))),
                            @ApiResponse(responseCode = "404", description = "Template not found")})
-    public Response getInvoiceMPTemplate(@PathParam("locale") final String localeStr,
-                                         @jakarta.ws.rs.core.Context final HttpServletRequest request) throws InvoiceApiException, TenantApiException {
+    public Response getInvoiceMPTemplate(@jakarta.ws.rs.core.Context final HttpServletRequest request) throws InvoiceApiException, TenantApiException {
         return getTemplateResource(null, TenantKey.INVOICE_MP_TEMPLATE, request);
+    }
+
+    // The manualPay template doesn't depend on the locale, which is ignored: this path is kept for the clients that
+    // still send one (e.g. killbill-client-java 1.x). See https://github.com/killbill/killbill/issues/1582
+    @Deprecated
+    @TimedResource
+    @GET
+    @Path("/" + INVOICE_MP_TEMPLATE + "/{locale:" + ANYTHING_PATTERN + "}/")
+    @Produces(TEXT_HTML)
+    @Operation(summary = "Retrieves the manualPay invoice template for the tenant (the locale is ignored)", deprecated = true)
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "successful operation", content = @Content(mediaType = TEXT_HTML, schema = @Schema(implementation = String.class))),
+                           @ApiResponse(responseCode = "404", description = "Template not found")})
+    public Response getInvoiceMPTemplateWithLocale(@PathParam("locale") final String localeStr,
+                                                   @jakarta.ws.rs.core.Context final HttpServletRequest request) throws InvoiceApiException, TenantApiException {
+        return getInvoiceMPTemplate(request);
     }
 
     @TimedResource

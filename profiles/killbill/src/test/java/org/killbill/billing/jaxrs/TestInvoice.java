@@ -37,6 +37,8 @@ import org.killbill.billing.catalog.api.BillingPeriod;
 import org.killbill.billing.catalog.api.ProductCategory;
 import org.killbill.billing.client.JaxrsResource;
 import org.killbill.billing.client.KillBillClientException;
+import org.killbill.billing.client.KillBillHttpClient;
+import org.killbill.billing.client.RequestOptions;
 import org.killbill.billing.client.model.InvoiceItems;
 import org.killbill.billing.client.model.InvoicePayments;
 import org.killbill.billing.client.model.Invoices;
@@ -1355,4 +1357,21 @@ public class TestInvoice extends TestJaxrsBase {
     }
 
     
+
+    @Test(groups = "slow", description = "https://github.com/killbill/killbill/issues/1582")
+    public void testManualPayTemplateWithAndWithoutLocale() throws Exception {
+        final String template = "<html><body>Manual pay template for testManualPayTemplateWithAndWithoutLocale</body></html>";
+        callbackServlet.pushExpectedEvents(ExtBusEventType.TENANT_CONFIG_CHANGE);
+        invoiceApi.uploadInvoiceMPTemplate(template, requestOptions);
+        callbackServlet.assertListenerStatus();
+
+        final RequestOptions htmlRequestOptions = requestOptions.extend()
+                                                                .withHeader(KillBillHttpClient.HTTP_HEADER_ACCEPT, "text/html")
+                                                                .build();
+        // The manualPay template doesn't depend on the locale (killbill-client-ruby no longer sends one)
+        Assert.assertEquals(killBillHttpClient.doGet(JaxrsResource.INVOICES_PATH + "/manualPayTemplate", String.class, htmlRequestOptions), template);
+        // Older clients (e.g. killbill-client-java 1.x) still send one, which is ignored
+        Assert.assertEquals(invoiceApi.getInvoiceMPTemplate("en_US", requestOptions), template);
+        Assert.assertEquals(invoiceApi.getInvoiceMPTemplate("fr_FR", requestOptions), template);
+    }
 }
