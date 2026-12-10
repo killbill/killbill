@@ -19,8 +19,11 @@ package org.killbill.billing.server.filters;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Objects;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -32,15 +35,32 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.killbill.billing.jaxrs.resources.JaxrsResource;
+import org.killbill.billing.server.config.CorsConfig;
 import org.killbill.commons.utils.Joiner;
 import org.killbill.commons.utils.net.HttpHeaders;
 
+/**
+ * Adds CORS headers only for the origins listed in {@code org.killbill.server.cors.allowedOrigins}.
+ * The request's Origin is never echoed unless it is on that list, and no CORS headers are sent when the list is empty.
+ */
 @Singleton
 public class ResponseCorsFilter implements Filter {
 
     private final String allowedHeaders;
+    private final Set<String> allowedOrigins;
 
-    public ResponseCorsFilter() {
+    @Inject
+    public ResponseCorsFilter(final CorsConfig corsConfig) {
+        this(corsConfig.getAllowedOrigins());
+    }
+
+    ResponseCorsFilter(final List<String> allowedOrigins) {
+        this.allowedOrigins = allowedOrigins == null ?
+                              Set.of() :
+                              allowedOrigins.stream()
+                                            .map(ResponseCorsFilter::normalizeOrigin)
+                                            .filter(origin -> !origin.isEmpty())
+                                            .collect(Collectors.toUnmodifiableSet());
         allowedHeaders = Joiner.on(",")
                                .join(List.of(HttpHeaders.AUTHORIZATION,
                                              HttpHeaders.CONTENT_TYPE,
@@ -67,13 +87,28 @@ public class ResponseCorsFilter implements Filter {
         final HttpServletResponse res = (HttpServletResponse) response;
         final HttpServletRequest req = (HttpServletRequest) request;
 
-        final String origin = Objects.requireNonNullElse(req.getHeader(HttpHeaders.ORIGIN), "*");
-        res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-        res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, DELETE, PUT, OPTIONS");
-        res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, allowedHeaders);
-        res.addHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, allowedHeaders);
-        res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+        final String origin = req.getHeader(HttpHeaders.ORIGIN);
+        if (origin != null && !allowedOrigins.isEmpty()) {
+            // The response depends on the Origin, so caches must not reuse it for another origin
+            res.addHeader(HttpHeaders.VARY, HttpHeaders.ORIGIN);
+            if (allowedOrigins.contains(normalizeOrigin(origin))) {
+                res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+                res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, DELETE, PUT, OPTIONS");
+                res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, allowedHeaders);
+                res.addHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, allowedHeaders);
+                res.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+            }
+        }
         chain.doFilter(request, response);
+    }
+
+    // Origins compare case-insensitively (scheme and host), and a configured value may carry a trailing slash
+    private static String normalizeOrigin(final String origin) {
+        String normalized = origin.trim().toLowerCase(Locale.ROOT);
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
     }
 
     @Override
