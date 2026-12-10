@@ -153,15 +153,21 @@ public class KillBillCognitoRealm extends AuthorizingRealm {
                                     .connectTimeout(Duration.ofMillis(securityConfig.getShiroCognitoConnectTimeout().getMillis()))
                                     .build();
 
-        this.jwtParser = Jwts.parserBuilder()
+        this.jwtParser = Jwts.parser()
                              .requireIssuer(issuer)
-                             .setClock(new Clock() {
+                             .clock(new Clock() {
                                  @Override
                                  public Date now() {
                                      return clock.getUTCNow().toDate();
                                  }
                              })
-                             .setAllowedClockSkewSeconds(securityConfig.getShiroCognitoAllowedClockSkew().getMillis() / 1000)
+                             .clockSkewSeconds(securityConfig.getShiroCognitoAllowedClockSkew().getMillis() / 1000)
+                             // FIXME : Watchout this during review.
+                             //   Deprecation Notice
+                             //   This method has been deprecated as of JJWT version 0.12.0 because it only supports
+                             //   key location for JWSs (signed JWTs) instead of both signed (JWS) and encrypted (JWE)
+                             //   scenarios. Use the keyLocator method instead to ensure a locator that can work for
+                             //   both JWS and JWE inputs. This method will be removed for the 1.0 release.
                              .setSigningKeyResolver(new SigningKeyResolverAdapter() {
                                  @Override
                                  public Key resolveSigningKey(final JwsHeader header, final Claims claims) {
@@ -235,7 +241,7 @@ public class KillBillCognitoRealm extends AuthorizingRealm {
 
         final Claims claims;
         try {
-            claims = jwtParser.parseClaimsJws(token).getBody();
+            claims = jwtParser.parseSignedClaims(token).getPayload();
         } catch (final JwtException | IllegalArgumentException e) {
             log.warn("Invalid Cognito JWT: {}", e.getMessage());
             throw new AuthenticationException("ID token could not be verified", e);
@@ -250,8 +256,9 @@ public class KillBillCognitoRealm extends AuthorizingRealm {
         if (Strings.isNullOrEmpty(claims.getSubject())) {
             throw new AuthenticationException("ID token has no subject");
         }
-        final Object aud = claims.get(Claims.AUDIENCE);
-        if (!(aud instanceof String) || !audiences.contains(aud)) {
+        // JJWT 0.12+ exposes aud as a Set; Cognito ID tokens carry a single audience (the app client id)
+        final Set<String> aud = claims.getAudience();
+        if (aud == null || aud.size() != 1 || !audiences.contains(aud.iterator().next())) {
             throw new AuthenticationException("ID token audience is not accepted");
         }
         return claims;
