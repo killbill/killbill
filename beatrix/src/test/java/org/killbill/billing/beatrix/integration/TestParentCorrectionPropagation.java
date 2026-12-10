@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -46,15 +48,21 @@ import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
+import org.killbill.billing.invoice.notification.ParentInvoiceCommitmentNotificationKey;
+import org.killbill.billing.invoice.notification.ParentInvoiceCommitmentNotifier;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.ItemAdjInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
 import org.killbill.billing.notification.plugin.api.ExtBusEvent;
 import org.killbill.billing.payment.api.PaymentApiException;
+import org.killbill.billing.platform.api.KillbillService.KILLBILL_SERVICES;
 import org.killbill.billing.notification.plugin.api.ExtBusEventType;
 import org.killbill.billing.util.UUIDs;
 import org.killbill.commons.eventbus.Subscribe;
+import org.killbill.commons.locker.GlobalLocker;
+import org.killbill.commons.locker.LockFailedException;
+import org.killbill.notificationq.api.NotificationQueue;
 import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.AfterMethod;
@@ -72,6 +80,9 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
 
     @Inject
     private InvoiceDispatcher invoiceDispatcher;
+
+    @Inject
+    private GlobalLocker globalLocker;
 
     private final List<UUID> externalAdjustmentObjectIds = new CopyOnWriteArrayList<>();
     private final Object externalRecorder = new Object() {
@@ -288,6 +299,98 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
         Assert.assertEquals(commercialItems(parent).size(), 1);
         Assert.assertEquals(parentInvoices(s).size(), s.parentInvoiceCount + 1);
         assertAmount(parent.getBalance(), "244.95");
+    }
+
+    // AD-051 (F2): an internal parent commit attempted while the handler is writing the DRAFT parent waits for the handler (same ACCNT_INV_PAY lock),
+    // so the correction is applied to the DRAFT summary first and is not applied again afterwards
+    @Test(groups = "slow")
+    public void testInternalParentCommitWaitsForCorrectionPropagation() throws Exception {
+        final Scenario s = setup(ParentState.DRAFT);
+        final InternalCallContext parentContext = internalCallContextFactory.createInternalCallContext(s.parent.getId(), callContext);
+
+        final Field field = InvoiceDispatcher.class.getDeclaredField("invoiceDao");
+        field.setAccessible(true);
+        final InvoiceDao original = (InvoiceDao) field.get(invoiceDispatcher);
+        final InvoiceDao racing = Mockito.spy(original);
+        final AtomicBoolean raced = new AtomicBoolean(false);
+        final AtomicBoolean commitFinishedWhileHandlerWriting = new AtomicBoolean(true);
+        final AtomicReference<Throwable> commitFailure = new AtomicReference<>();
+        final Thread[] committer = new Thread[1];
+        Mockito.doAnswer(invocation -> {
+            final Iterable<InvoiceModelDao> invoices = invocation.getArgument(0);
+            final InvoiceModelDao first = invoices.iterator().next();
+            if (first.getAccountId().equals(s.parent.getId()) && first.getStatus() == InvoiceStatus.DRAFT && raced.compareAndSet(false, true)) {
+                committer[0] = new Thread(() -> {
+                    try {
+                        invoiceDispatcher.commitParentInvoice(first.getId(), parentContext);
+                    } catch (final Throwable t) {
+                        commitFailure.set(t);
+                    }
+                });
+                committer[0].start();
+                Thread.sleep(1500);
+                commitFinishedWhileHandlerWriting.set(!committer[0].isAlive());
+            }
+            return invocation.callRealMethod();
+        }).when(racing).createInvoices(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyBoolean(), Mockito.anyBoolean(), Mockito.any(InternalCallContext.class));
+
+        field.set(invoiceDispatcher, racing);
+        try {
+            // Child: correction invoice and CBA. Parent commit: invoice and successful payment
+            busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT, NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+            final InternalCallContext childContext = internalCallContextFactory.createInternalCallContext(s.child.getId(), callContext);
+            final InvoiceItem target = s.childInvoice.getInvoiceItems().get(0);
+            final DefaultInvoice correction = new DefaultInvoice(s.child.getId(), clock.getUTCToday(), clock.getUTCToday(), Currency.USD, InvoiceStatus.COMMITTED);
+            final InvoiceModelDao model = new InvoiceModelDao(correction);
+            model.addInvoiceItem(new InvoiceItemModelDao(new ItemAdjInvoiceItem(UUIDs.randomUUID(), null, correction.getId(), s.child.getId(), clock.getUTCToday(), "correction", new BigDecimal("-5.00"), Currency.USD, target.getId(), null)));
+            invoiceDao.createInvoices(List.of(model), null, Collections.emptySet(), null, null, true, new CorrectionDescriptor(correction.getId(), List.of(s.childInvoice.getId()), true), childContext);
+            assertListenerStatus();
+        } finally {
+            field.set(invoiceDispatcher, original);
+        }
+        committer[0].join(10000);
+
+        Assert.assertTrue(raced.get());
+        Assert.assertNull(commitFailure.get());
+        Assert.assertFalse(commitFinishedWhileHandlerWriting.get(), "The commit must wait for the correction propagation");
+        final Invoice parent = invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext);
+        Assert.assertEquals(parent.getStatus(), InvoiceStatus.COMMITTED);
+        Assert.assertEquals(adjustments(parent).size(), 1);
+        assertAmount(parentCommercialTotal(parent), "244.95");
+        Assert.assertEquals(parentInvoices(s).size(), s.parentInvoiceCount);
+    }
+
+    // AD-051: a lock failure on the internal parent commit is not acknowledged by the notification queue: the notification is retried and the commit then succeeds
+    @Test(groups = "slow")
+    public void testParentCommitNotificationIsRetriedAfterLockFailure() throws Exception {
+        final Scenario s = setup(ParentState.DRAFT);
+        final InternalCallContext parentContext = internalCallContextFactory.createInternalCallContext(s.parent.getId(), callContext);
+
+        final Field field = InvoiceDispatcher.class.getDeclaredField("locker");
+        field.setAccessible(true);
+        final Object original = field.get(invoiceDispatcher);
+        final GlobalLocker failingOnce = Mockito.spy(globalLocker);
+        final AtomicInteger attempts = new AtomicInteger(0);
+        Mockito.doAnswer(invocation -> {
+            if (attempts.incrementAndGet() == 1) {
+                throw new LockFailedException();
+            }
+            return invocation.callRealMethod();
+        }).when(failingOnce).lockWithNumberOfTries(Mockito.anyString(), Mockito.anyString(), Mockito.anyInt());
+
+        field.set(invoiceDispatcher, failingOnce);
+        try {
+            // Parent commit: invoice and successful payment
+            busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+            final NotificationQueue queue = notificationQueueService.getNotificationQueue(KILLBILL_SERVICES.INVOICE_SERVICE.getServiceName(), ParentInvoiceCommitmentNotifier.PARENT_INVOICE_COMMITMENT_NOTIFIER_QUEUE);
+            queue.recordFutureNotification(clock.getUTCNow(), new ParentInvoiceCommitmentNotificationKey(s.parentInvoice.getId()), callContext.getUserToken(), parentContext.getAccountRecordId(), parentContext.getTenantRecordId());
+            assertListenerStatus();
+        } finally {
+            field.set(invoiceDispatcher, original);
+        }
+
+        Assert.assertTrue(attempts.get() >= 2, "The failed attempt must have been retried, attempts=" + attempts.get());
+        Assert.assertEquals(invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext).getStatus(), InvoiceStatus.COMMITTED);
     }
 
     // P1 financial compatibility (flag off, the default): a folded later child invoice follows the delegation of the first child invoice,

@@ -125,4 +125,37 @@ public class TestInvoiceListenerCorrectionMirror {
             Assert.assertTrue(expected.getCause() instanceof InvoiceApiException);
         }
     }
+
+    @Test(groups = "fast")
+    public void testParentCommitGoesThroughTheLockedDispatcherPath() throws Exception {
+        listener.handleParentInvoiceCommitmentEvent(INVOICE_ID, UUID.randomUUID(), 1L, 2L);
+
+        Mockito.verify(dispatcher).commitParentInvoice(Mockito.eq(INVOICE_ID), Mockito.any());
+    }
+
+    // The notification queue only retries a handler that throws: acknowledging a failed commit would lose it
+    @Test(groups = "fast")
+    public void testParentCommitFailureIsNotAcknowledgedThenSucceedsOnRetry() throws Exception {
+        Mockito.doThrow(new InvoiceApiException(ErrorCode.UNEXPECTED_ERROR, "lock not acquired"))
+               .doNothing()
+               .when(dispatcher).commitParentInvoice(Mockito.eq(INVOICE_ID), Mockito.any());
+
+        try {
+            listener.handleParentInvoiceCommitmentEvent(INVOICE_ID, UUID.randomUUID(), 1L, 2L);
+            Assert.fail("The failed commit must not be acknowledged");
+        } catch (final IllegalStateException expected) {
+            Assert.assertTrue(expected.getCause() instanceof InvoiceApiException);
+        }
+
+        listener.handleParentInvoiceCommitmentEvent(INVOICE_ID, UUID.randomUUID(), 1L, 2L);
+        Mockito.verify(dispatcher, Mockito.times(2)).commitParentInvoice(Mockito.eq(INVOICE_ID), Mockito.any());
+    }
+
+    @Test(groups = "fast")
+    public void testParentAlreadyCommittedIsAcknowledged() throws Exception {
+        Mockito.doThrow(new InvoiceApiException(ErrorCode.INVOICE_INVALID_STATUS, "COMMITTED", INVOICE_ID, "COMMITTED"))
+               .when(dispatcher).commitParentInvoice(Mockito.eq(INVOICE_ID), Mockito.any());
+
+        listener.handleParentInvoiceCommitmentEvent(INVOICE_ID, UUID.randomUUID(), 1L, 2L);
+    }
 }

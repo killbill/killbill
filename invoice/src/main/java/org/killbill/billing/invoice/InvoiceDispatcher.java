@@ -1507,6 +1507,25 @@ public class InvoiceDispatcher {
         invoiceDao.updateInvoiceItemAmount(parentSummaryInvoiceItem.getId(), newParentInvoiceItemAmount, parentContext);
     }
 
+    // Issue #2332 (AD-051): serializes the internal commit of a parent invoice with the parent correction propagation (same ACCNT_INV_PAY lock on the parent account),
+    // as the user API commit already does through InvoiceApiHelper. No other lock is taken while it is held.
+    public void commitParentInvoice(final UUID invoiceId, final InternalCallContext context) throws InvoiceApiException {
+        final UUID parentAccountId = invoiceDao.getById(invoiceId, context).getAccountId();
+        GlobalLock lock = null;
+        try {
+            lock = locker.lockWithNumberOfTries(LockerType.ACCNT_INV_PAY.toString(), parentAccountId.toString(), invoiceConfig.getMaxGlobalLockRetries());
+            invoiceDao.changeInvoiceStatus(invoiceId, InvoiceStatus.COMMITTED, context);
+        } catch (final LockFailedException e) {
+            // The parent invoice stays DRAFT: the exception must reach the notification queue, which retries failed handlers
+            log.error("Failed to commit parent invoiceId='{}', could not acquire lock on parentAccountId='{}'", invoiceId, parentAccountId, e);
+            throw new InvoiceApiException(e, ErrorCode.UNEXPECTED_ERROR, "Failed to commit parent invoice: failed to acquire lock");
+        } finally {
+            if (lock != null) {
+                lock.release();
+            }
+        }
+    }
+
     // Issue #2332 (IMP-010, AD-018, AD-060): propagates the commercial content of a correction invoice to the parent, once.
     // The handler owns the propagation of correction events: the legacy mirror skips them (IMP-008).
     public void processParentInvoiceForCorrection(final Account childAccount, final InvoiceCorrectionInternalEvent event, final InternalCallContext context) throws InvoiceApiException {
