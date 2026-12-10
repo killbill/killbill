@@ -41,6 +41,7 @@ import org.killbill.billing.payment.glue.PaymentModule;
 import org.killbill.billing.platform.api.KillbillConfigSource;
 import org.killbill.billing.server.DefaultServerService;
 import org.killbill.billing.server.ServerService;
+import org.killbill.billing.server.config.CorsConfig;
 import org.killbill.billing.server.config.KillbillServerConfig;
 import org.killbill.billing.server.config.MultiTenantNotificationConfig;
 import org.killbill.billing.server.filters.ResponseCorsFilter;
@@ -225,6 +226,8 @@ public class KillbillServerModule extends KillbillPlatformModule {
     }
 
     protected void configureFilters() {
+        final AugmentedConfigurationObjectFactory factory = new AugmentedConfigurationObjectFactory(skifeConfigSource);
+        bind(CorsConfig.class).toInstance(factory.build(CorsConfig.class));
         bind(ResponseCorsFilter.class).asEagerSingleton();
         bind(MDCInsertingServletFilter.class).asEagerSingleton();
     }
