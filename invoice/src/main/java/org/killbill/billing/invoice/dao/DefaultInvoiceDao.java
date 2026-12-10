@@ -1640,6 +1640,24 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
     }
 
     @Override
+    public boolean updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(final UUID invoiceItemId, final BigDecimal amount, final InvoiceParentChildModelDao invoiceRelation, final InternalCallContext context) throws InvoiceApiException {
+        return transactionalSqlDao.execute(false, InvoiceApiException.class, entitySqlDaoWrapperFactory -> {
+            final InvoiceParentChildrenSqlDao relationSqlDao = entitySqlDaoWrapperFactory.become(InvoiceParentChildrenSqlDao.class);
+            if (!relationSqlDao.getParentChildMappingsByChildInvoiceIds(List.of(invoiceRelation.getChildInvoiceId().toString()), context).isEmpty()) {
+                return false;
+            }
+
+            final InvoiceItemSqlDao itemSqlDao = entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class);
+            if (itemSqlDao.getById(invoiceItemId.toString(), context) == null) {
+                throw new InvoiceApiException(ErrorCode.INVOICE_ITEM_NOT_FOUND, invoiceItemId);
+            }
+            itemSqlDao.updateItemFields(invoiceItemId.toString(), amount, null, null, null, null, context);
+            createAndRefresh(relationSqlDao, invoiceRelation, context);
+            return true;
+        });
+    }
+
+    @Override
     public void transferChildCreditToParent(final Account childAccount, final InternalCallContext childAccountContext) throws InvoiceApiException {
         // Need to create an internalCallContext for parent account because it's needed to save the correct accountRecordId in Invoice tables.
         // Then it's used to load invoices by account.

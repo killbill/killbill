@@ -21,6 +21,7 @@ package org.killbill.billing.invoice.dao;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -2038,6 +2039,57 @@ public class TestInvoiceDao extends InvoiceTestSuiteWithEmbeddedDB {
         assertEquals(parentChildRelation.getChildInvoiceId(), childInvoiceId);
         assertEquals(parentChildRelation.getParentInvoiceId(), parentInvoiceId);
 
+    }
+
+    private InvoiceItemModelDao createParentSummary(final UUID parentAccountId, final UUID childAccountId, final BigDecimal amount) throws InvoiceApiException {
+        final DateTime today = clock.getNow(account.getTimeZone());
+        final InvoiceModelDao parentInvoice = new InvoiceModelDao(parentAccountId, today.toLocalDate(), account.getCurrency(), InvoiceStatus.DRAFT, true);
+        final InvoiceItemModelDao summary = new InvoiceItemModelDao(new ParentInvoiceItem(UUID.randomUUID(), today, parentInvoice.getId(), parentAccountId, childAccountId, amount, account.getCurrency(), ""));
+        parentInvoice.addInvoiceItem(summary);
+        invoiceDao.createInvoices(List.of(parentInvoice), null, Collections.emptySet(), null, null, true, context);
+        return summary;
+    }
+
+    // Issue #2332 (P1): fold + relation are atomic, and a redelivery neither double counts nor duplicates the relation
+    @Test(groups = "slow")
+    public void testFoldIntoParentSummaryCreatesRelationOnceAtomically() throws Exception {
+        final UUID childAccountId = account.getId();
+        final InvoiceItemModelDao summary = createParentSummary(UUID.randomUUID(), childAccountId, BigDecimal.TEN);
+        final UUID parentInvoiceId = summary.getInvoiceId();
+        final UUID childInvoiceId = UUID.randomUUID();
+        final InvoiceParentChildModelDao relation = new InvoiceParentChildModelDao(parentInvoiceId, childInvoiceId, childAccountId);
+
+        Assert.assertTrue(invoiceDao.updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(summary.getId(), new BigDecimal("30.00"), relation, context));
+        // Redelivery
+        Assert.assertFalse(invoiceDao.updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(summary.getId(), new BigDecimal("50.00"), new InvoiceParentChildModelDao(parentInvoiceId, childInvoiceId, childAccountId), context));
+
+        assertEquals(invoiceDao.getChildInvoicesByParentInvoiceId(parentInvoiceId, context).size(), 1);
+        assertEquals(invoiceDao.getById(parentInvoiceId, context).getInvoiceItems().get(0).getAmount().compareTo(new BigDecimal("30.00")), 0);
+    }
+
+    @Test(groups = "slow")
+    public void testFoldIntoParentSummaryRollsBackWhenRelationCannotBeWritten() throws Exception {
+        final UUID childAccountId = account.getId();
+        final InvoiceItemModelDao summary = createParentSummary(UUID.randomUUID(), childAccountId, BigDecimal.TEN);
+        final UUID parentInvoiceId = summary.getInvoiceId();
+        // child_account_id is NOT NULL: the relation insert fails after the amount update
+        final InvoiceParentChildModelDao invalidRelation = new InvoiceParentChildModelDao(parentInvoiceId, UUID.randomUUID(), null);
+
+        try {
+            invoiceDao.updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(summary.getId(), new BigDecimal("30.00"), invalidRelation, context);
+            Assert.fail("The relation insert must fail");
+        } catch (final RuntimeException expected) {
+            // The intended failure: the NOT NULL constraint on child_account_id, not an arbitrary error
+            Throwable cause = expected;
+            while (cause != null && !(cause instanceof SQLIntegrityConstraintViolationException)) {
+                cause = cause.getCause();
+            }
+            assertNotNull(cause, "Unexpected failure: " + expected);
+            assertTrue(cause.getMessage().contains("child_account_id"), cause.getMessage());
+        }
+
+        assertEquals(invoiceDao.getById(parentInvoiceId, context).getInvoiceItems().get(0).getAmount().compareTo(BigDecimal.TEN), 0);
+        assertEquals(invoiceDao.getChildInvoicesByParentInvoiceId(parentInvoiceId, context).size(), 0);
     }
 
     @Test(groups = "slow")

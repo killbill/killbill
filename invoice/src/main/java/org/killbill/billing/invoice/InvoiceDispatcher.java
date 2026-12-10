@@ -1375,7 +1375,11 @@ public class InvoiceDispatcher {
                     // update child item amount for existing parent invoice item
                     final BigDecimal newChildInvoiceAmount = childInvoiceAmount.add(item.getAmount());
                     log.info("Updating existing itemId='{}', oldAmount='{}', newAmount='{}' on existing DRAFT invoiceId='{}'", item.getId(), item.getAmount(), newChildInvoiceAmount, draftParentInvoice.getId());
-                    invoiceDao.updateInvoiceItemAmount(item.getId(), newChildInvoiceAmount, parentContext);
+                    // Issue #2332 (P1): the relation is recorded atomically with the fold, otherwise the child invoice cannot be resolved to its parent later on (e.g. for a correction)
+                    final InvoiceParentChildModelDao foldRelation = new InvoiceParentChildModelDao(draftParentInvoice.getId(), childInvoiceId, childAccount.getId());
+                    if (!invoiceDao.updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(item.getId(), newChildInvoiceAmount, foldRelation, parentContext)) {
+                        log.info("Child invoiceId='{}' is already related to a parent invoice, not folding it again into DRAFT invoiceId='{}'", childInvoiceId, draftParentInvoice.getId());
+                    }
                     return;
                 }
             }

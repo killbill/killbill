@@ -268,6 +268,14 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
     void updateInvoiceItemAmount(UUID invoiceItemId, BigDecimal amount, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
 
     /**
+     * Issue #2332 (P1): folds a child invoice amount into an existing parent summary item and records the parent/child relation, in a single transaction.
+     * Nothing is written if the child invoice already has a relation (redelivery), which prevents double counting and duplicate relations.
+     *
+     * @return true if the amount was folded and the relation created, false if the child invoice was already related to a parent invoice
+     */
+    boolean updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(UUID invoiceItemId, BigDecimal amount, InvoiceParentChildModelDao invoiceRelation, InternalCallContext context) throws InvoiceApiException;
+
+    /**
      * Move a given child credit to the parent level
      *
      * @param childAccount the child account

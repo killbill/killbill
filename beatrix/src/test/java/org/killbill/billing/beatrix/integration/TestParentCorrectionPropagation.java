@@ -19,6 +19,7 @@ package org.killbill.billing.beatrix.integration;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -50,6 +51,7 @@ import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.ItemAdjInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
 import org.killbill.billing.notification.plugin.api.ExtBusEvent;
+import org.killbill.billing.payment.api.PaymentApiException;
 import org.killbill.billing.notification.plugin.api.ExtBusEventType;
 import org.killbill.billing.util.UUIDs;
 import org.killbill.commons.eventbus.Subscribe;
@@ -288,27 +290,123 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
         assertAmount(parent.getBalance(), "244.95");
     }
 
-    // IMP-010 limitation (unresolved decision): a later child invoice folded into the DRAFT summary is not linked to the parent invoice,
-    // so its correction cannot be resolved to a parent. The handler must fail loudly instead of leaving the parent silently wrong
+    // P1 financial compatibility (flag off, the default): a folded later child invoice follows the delegation of the first child invoice,
+    // before the parent commit, once committed unpaid, and once paid. The overdue inputs (unpaid invoices and their balances) are asserted, not the overdue state machine.
     @Test(groups = "slow")
-    public void testCorrectionOfUnlinkedLaterChildInvoiceFailsLoudly() throws Exception {
+    public void testFoldedLaterChildInvoiceFinancials() throws Exception {
         final Scenario s = setup(ParentState.DRAFT);
         final Invoice later = addChildCharge(s, new BigDecimal("20.00"));
         awaitParentSummaryTotal(s, "269.95");
-        final InternalCallContext childContext = internalCallContextFactory.createInternalCallContext(s.child.getId(), callContext);
-        Assert.assertNull(invoiceDao.getById(later.getId(), childContext).getParentInvoice());
-        Assert.assertNotNull(invoiceDao.getById(s.childInvoice.getId(), childContext).getParentInvoice());
 
-        final Correction correction = correctChildInvoice(s, later, new BigDecimal("5.00"), null);
+        // DRAFT parent: nothing is owed by either account
+        assertBalances(s, later, "0.00", "0.00", "0", "0");
+        Assert.assertEquals(invoiceUserApi.getUnpaidInvoicesByAccountId(s.parent.getId(), null, clock.getUTCToday(), callContext).size(), 0);
+
+        // COMMITTED parent, payment failed: the parent owes the folded total once, the child exposes the same amount (no double counting)
+        paymentPlugin.makeNextPaymentFailWithError();
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT_ERROR, NextEvent.INVOICE_PAYMENT_ERROR);
+        invoiceUserApi.commitInvoice(s.parentInvoice.getId(), callContext);
+        assertListenerStatus();
+        assertBalances(s, later, "269.95", "269.95", "20.00", "249.95");
+        assertAmount(invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext).getBalance(), "269.95");
+        final Collection<Invoice> childUnpaid = invoiceUserApi.getUnpaidInvoicesByAccountId(s.child.getId(), null, clock.getUTCToday(), callContext);
+        assertAmount(childUnpaid.stream().map(Invoice::getBalance).reduce(BigDecimal.ZERO, BigDecimal::add), "269.95");
+        Assert.assertEquals(invoiceUserApi.getUnpaidInvoicesByAccountId(s.parent.getId(), null, clock.getUTCToday(), callContext).size(), 1);
+
+        // Payment collection stays on the parent: the child cannot pay the later invoice
         try {
-            invoiceDispatcher.processParentInvoiceForCorrection(s.child, correction.event, childContext);
-            Assert.fail("The correction of an unlinked child invoice must not be silently ignored");
-        } catch (final IllegalStateException expected) {
-            Assert.assertTrue(expected.getMessage().contains("has no parent invoice"), expected.getMessage());
+            invoicePaymentApi.createPurchaseForInvoicePayment(s.child, later.getId(), s.child.getPaymentMethodId(), null, new BigDecimal("20.00"), Currency.USD, null,
+                                                              UUID.randomUUID().toString(), UUID.randomUUID().toString(), Collections.emptyList(), PAYMENT_OPTIONS, callContext);
+            Assert.fail("The later child invoice belongs to the parent");
+        } catch (final PaymentApiException expected) {
         }
 
-        // The parent amount is NOT reduced: the known limitation
+        busHandler.pushExpectedEvents(NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        invoicePaymentApi.createPurchaseForInvoicePayment(s.parent, s.parentInvoice.getId(), s.parent.getPaymentMethodId(), null, new BigDecimal("269.95"), Currency.USD, null,
+                                                          UUID.randomUUID().toString(), UUID.randomUUID().toString(), Collections.emptyList(), PAYMENT_OPTIONS, callContext);
+        assertListenerStatus();
+        assertBalances(s, later, "0.00", "0.00", "0", "0");
+        Assert.assertEquals(invoiceUserApi.getUnpaidInvoicesByAccountId(s.child.getId(), null, clock.getUTCToday(), callContext).size(), 0);
+        Assert.assertEquals(invoiceUserApi.getUnpaidInvoicesByAccountId(s.parent.getId(), null, clock.getUTCToday(), callContext).size(), 0);
+    }
+
+    private void assertBalances(final Scenario s, final Invoice later, final String childAccount, final String parentAccount, final String laterInvoice, final String firstInvoice) throws Exception {
+        assertAmount(invoiceUserApi.getAccountBalance(s.child.getId(), callContext), childAccount);
+        assertAmount(invoiceUserApi.getAccountBalance(s.parent.getId(), callContext), parentAccount);
+        assertAmount(invoiceUserApi.getInvoice(later.getId(), callContext).getBalance(), laterInvoice);
+        assertAmount(invoiceUserApi.getInvoice(s.childInvoice.getId(), callContext).getBalance(), firstInvoice);
+    }
+
+    // P1: a later child invoice folded into the existing DRAFT summary is linked to the parent invoice, atomically with the fold
+    @Test(groups = "slow")
+    public void testLaterChildInvoiceFoldedIntoDraftParentIsLinked() throws Exception {
+        final Scenario s = setup(ParentState.DRAFT);
+        final Invoice later = addChildCharge(s, new BigDecimal("20.00"));
+        awaitParentSummaryTotal(s, "269.95");
+
+        final InternalCallContext childContext = internalCallContextFactory.createInternalCallContext(s.child.getId(), callContext);
+        final InternalCallContext parentContext = internalCallContextFactory.createInternalCallContext(s.parent.getId(), callContext);
+        Assert.assertEquals(invoiceDao.getById(later.getId(), childContext).getParentInvoice().getId(), s.parentInvoice.getId());
+        final List<UUID> relatedChildInvoices = invoiceDao.getChildInvoicesByParentInvoiceId(s.parentInvoice.getId(), parentContext).stream().map(r -> r.getChildInvoiceId()).collect(Collectors.toList());
+        Assert.assertEquals(relatedChildInvoices.size(), 2);
+        Assert.assertTrue(relatedChildInvoices.contains(later.getId()));
+        Assert.assertTrue(relatedChildInvoices.contains(s.childInvoice.getId()));
+
+        // Relationship visibility: the parent exposes the items of both child invoices
+        Assert.assertEquals(invoiceDao.getInvoiceItemsByParentInvoice(s.parentInvoice.getId(), parentContext).size(), 2);
+
+        // Financials: delegated to the parent like the first child invoice, the later invoice does not add to the child balance; the parent summary is unchanged
+        assertAmount(invoiceUserApi.getInvoice(later.getId(), callContext).getBalance(), "0.00");
         assertAmount(parentCommercialTotal(invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext)), "269.95");
+
+        // Redelivery of the creation event neither double counts nor duplicates the relation
+        invoiceDispatcher.processParentInvoiceForInvoiceGeneration(s.child, later.getId(), childContext);
+        assertAmount(parentCommercialTotal(invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext)), "269.95");
+        Assert.assertEquals(invoiceDao.getChildInvoicesByParentInvoiceId(s.parentInvoice.getId(), parentContext).size(), 2);
+    }
+
+    @Test(groups = "slow")
+    public void testCorrectionOfFoldedLaterChildInvoiceBeforeParentCommit() throws Exception {
+        final Scenario s = setup(ParentState.DRAFT);
+        final Invoice later = addChildCharge(s, new BigDecimal("20.00"));
+        awaitParentSummaryTotal(s, "269.95");
+
+        final Correction correction = correctChildInvoice(s, later, new BigDecimal("5.00"), null);
+        awaitParentAdjustments(s, 1);
+        assertAmount(parentCommercialTotal(invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext)), "264.95");
+
+        // Deterministic identity: redelivery applies once
+        redeliver(s, correction);
+        redeliver(s, correction);
+        final Invoice parent = invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext);
+        assertAmount(parentCommercialTotal(parent), "264.95");
+        Assert.assertEquals(adjustments(parent).size(), 1);
+        Assert.assertEquals(parentInvoices(s).size(), s.parentInvoiceCount);
+    }
+
+    @Test(groups = "slow")
+    public void testCorrectionOfFoldedLaterChildInvoiceAfterParentCommit() throws Exception {
+        final Scenario s = setup(ParentState.DRAFT);
+        final Invoice later = addChildCharge(s, new BigDecimal("20.00"));
+        awaitParentSummaryTotal(s, "269.95");
+
+        paymentPlugin.makeNextPaymentFailWithError();
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT_ERROR, NextEvent.INVOICE_PAYMENT_ERROR);
+        invoiceUserApi.commitInvoice(s.parentInvoice.getId(), callContext);
+        assertListenerStatus();
+
+        final Correction correction = correctChildInvoice(s, later, new BigDecimal("5.00"), null,
+                                                          new NextEvent[]{NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT});
+        Awaitility.await().atMost(20, TimeUnit.SECONDS).pollInterval(200, TimeUnit.MILLISECONDS).until(() -> parentInvoices(s).size() == s.parentInvoiceCount + 1);
+
+        final Invoice parent = invoiceUserApi.getInvoice(s.parentInvoice.getId(), callContext);
+        Assert.assertEquals(parent.getStatus(), InvoiceStatus.COMMITTED);
+        assertAmount(parentCommercialTotal(parent), "269.95");
+        final Invoice parentCorrection = parentInvoices(s).stream().filter(i -> !i.getId().equals(s.parentInvoice.getId()) && !adjustments(i).isEmpty()).findFirst().orElseThrow();
+        assertAmount(adjustments(parentCorrection).get(0).getAmount(), "-5.00");
+
+        redeliver(s, correction);
+        Assert.assertEquals(parentInvoices(s).size(), s.parentInvoiceCount + 1);
     }
 
     // Plugin tax reversal is simulated at the persisted-item level (a TAX item on the correction invoice)
@@ -417,6 +515,10 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
     // Same persistence entry point as the user API correction: a COMMITTED correction invoice, persisted with its descriptor.
     // taxReversal simulates a plugin-generated TAX reversal item persisted on the correction invoice.
     private Correction correctChildInvoice(final Scenario s, final Invoice childInvoice, final BigDecimal amount, final BigDecimal taxReversal) throws Exception {
+        return correctChildInvoice(s, childInvoice, amount, taxReversal, null);
+    }
+
+    private Correction correctChildInvoice(final Scenario s, final Invoice childInvoice, final BigDecimal amount, final BigDecimal taxReversal, final NextEvent[] expectedEvents) throws Exception {
         final InternalCallContext childContext = internalCallContextFactory.createInternalCallContext(s.child.getId(), callContext);
         final InvoiceItem target = childInvoice.getInvoiceItems().get(0);
 
@@ -430,7 +532,9 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
             model.addInvoiceItem(new InvoiceItemModelDao(tax));
         }
 
-        if (s.state == ParentState.PAID) {
+        if (expectedEvents != null) {
+            busHandler.pushExpectedEvents(expectedEvents);
+        } else if (s.state == ParentState.PAID) {
             busHandler.pushExpectedEvents(NextEvent.INVOICE);
         } else if (s.state == ParentState.COMMITTED_UNPAID) {
             // Child: correction invoice and CBA on the original. Parent: correction invoice and CBA on the original
