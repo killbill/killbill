@@ -153,6 +153,14 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
     InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
                                         String transactionExternalKey, InvoicePaymentStatus status, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
 
+    /**
+     * Same as above; when a correction invoice is supplied (adjusted refund only), the item adjustments are persisted on it, with its correction event,
+     * in the same transaction as the refund, instead of being added to the refunded invoice. The refunded invoice is not written to.
+     */
+    InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
+                                        String transactionExternalKey, InvoicePaymentStatus status, boolean immutableMode,
+                                        @Nullable InvoiceModelDao correctionInvoice, @Nullable CorrectionDescriptor correctionDescriptor, InternalCallContext context) throws InvoiceApiException;
+
     BigDecimal getRemainingAmountPaid(UUID invoicePaymentId, InternalTenantContext context);
 
     UUID getAccountIdFromInvoicePaymentId(UUID invoicePaymentId, InternalTenantContext context) throws InvoiceApiException;

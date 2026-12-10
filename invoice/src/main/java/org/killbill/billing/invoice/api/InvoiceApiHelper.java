@@ -87,7 +87,19 @@ public class InvoiceApiHelper {
     }
 
     /**
-     * Same as above, with the immutable mode captured by the caller, handed to the plugin guard.
+     * Persists, under the account lock, the invoices returned by the plugin dispatch.
+     */
+    @FunctionalInterface
+    public interface InvoicesPersister {
+
+        List<InvoiceItemModelDao> persist(List<InvoiceModelDao> invoiceModelDaos,
+                                          ExistingInvoiceMetadata existingInvoiceMetadata,
+                                          @Nullable CorrectionDescriptor correctionDescriptor,
+                                          InternalCallContext context) throws InvoiceApiException;
+    }
+
+    /**
+     * Same as above, with the immutable mode captured by the caller, handed to the plugin guard and to the DAO guard.
      */
     public List<InvoiceItem> dispatchToInvoicePluginsAndInsertItems(final UUID accountId,
                                                                     final boolean isDryRun,
@@ -95,6 +107,29 @@ public class InvoiceApiHelper {
                                                                     final LinkedList<PluginProperty> inputProperties,
                                                                     final boolean insertItems,
                                                                     final boolean immutableMode,
+                                                                    final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
+        final InvoicesPersister defaultPersister = (invoiceModelDaos, existingInvoiceMetadata, correctionDescriptor, internalCallContext) -> {
+            if (correctionDescriptor != null && !invoiceModelDaos.isEmpty()) {
+                return dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, correctionDescriptor, internalCallContext);
+            } else if (immutableMode) {
+                return dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, true, internalCallContext);
+            } else {
+                return dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
+            }
+        };
+        return dispatchToInvoicePluginsAndInsertItems(accountId, isDryRun, withAccountLock, inputProperties, insertItems, immutableMode, defaultPersister, contextMaybeWithoutAccountId);
+    }
+
+    /**
+     * Same as above, with the persistence of the dispatched invoices delegated to the caller (e.g. to persist them in the same transaction as a refund).
+     */
+    public List<InvoiceItem> dispatchToInvoicePluginsAndInsertItems(final UUID accountId,
+                                                                    final boolean isDryRun,
+                                                                    final WithAccountLock withAccountLock,
+                                                                    final LinkedList<PluginProperty> inputProperties,
+                                                                    final boolean insertItems,
+                                                                    final boolean immutableMode,
+                                                                    final InvoicesPersister invoicesPersister,
                                                                     final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
         // Invoked by User API call
         final LocalDate targetDate = null;
@@ -163,13 +198,7 @@ public class InvoiceApiHelper {
 
                 final ExistingInvoiceMetadata existingInvoiceMetadata = new ExistingInvoiceMetadata(invoices);
 
-                final CorrectionDescriptor correctionDescriptor = withAccountLock.getCorrectionDescriptor();
-                final List<InvoiceItemModelDao> createdInvoiceItems;
-                if (correctionDescriptor != null && !invoiceModelDaos.isEmpty()) {
-                    createdInvoiceItems = dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, correctionDescriptor, internalCallContext);
-                } else {
-                    createdInvoiceItems = dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
-                }
+                final List<InvoiceItemModelDao> createdInvoiceItems = invoicesPersister.persist(invoiceModelDaos, existingInvoiceMetadata, withAccountLock.getCorrectionDescriptor(), internalCallContext);
                 success = true;
 
                 return fromInvoiceItemModelDao(createdInvoiceItems);

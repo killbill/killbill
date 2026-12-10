@@ -18,7 +18,10 @@
 package org.killbill.billing.invoice.api;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
@@ -32,7 +35,7 @@ import org.killbill.billing.invoice.model.DefaultInvoice;
 import jakarta.inject.Inject;
 
 /**
- * Builds, in memory, the COMMITTED correction invoice holding the ITEM_ADJ of a single item of a COMMITTED invoice.
+ * Builds, in memory, the COMMITTED correction invoice holding the ITEM_ADJ of one or several items of a single COMMITTED invoice.
  * It does not call invoice plugins and does not persist anything: the caller persists the invoice, along with
  * the returned descriptor, in a single transaction.
  */
@@ -77,22 +80,45 @@ public class CorrectionInvoiceBuilder {
                                    @Nullable final String itemDetails,
                                    final boolean immutableMode,
                                    final InternalCallContext context) throws InvoiceApiException {
+        return build(originalInvoice, Collections.singletonMap(invoiceItemId, positiveAdjAmount), currency, effectiveDate, description, itemDetails, immutableMode, context);
+    }
+
+    /**
+     * Multi-item variant (internal: used by the refund workflow), one ITEM_ADJ per item, in the iteration order of the map.
+     * Items with nothing left to adjust are skipped.
+     *
+     * @param positiveAdjAmountsByItemId items of originalInvoice to adjust; a null amount adjusts what is left on the item
+     * @return the correction invoice, or null if there is nothing left to adjust on any item
+     */
+    @Nullable
+    public CorrectionInvoice build(final Invoice originalInvoice,
+                                   final Map<UUID, BigDecimal> positiveAdjAmountsByItemId,
+                                   @Nullable final Currency currency,
+                                   final LocalDate effectiveDate,
+                                   @Nullable final String description,
+                                   @Nullable final String itemDetails,
+                                   final boolean immutableMode,
+                                   final InternalCallContext context) throws InvoiceApiException {
         final LocalDate today = context.toLocalDate(context.getCreatedDate());
         final DefaultInvoice correctionInvoice = new DefaultInvoice(originalInvoice.getAccountId(), today, today, originalInvoice.getCurrency(), InvoiceStatus.COMMITTED);
 
-        final InvoiceItem adjustmentItem = invoiceApiHelper.createAdjustmentItem(originalInvoice,
-                                                                                 correctionInvoice.getId(),
-                                                                                 invoiceItemId,
-                                                                                 positiveAdjAmount,
-                                                                                 currency,
-                                                                                 effectiveDate,
-                                                                                 description,
-                                                                                 itemDetails,
-                                                                                 context);
-        if (adjustmentItem == null) {
+        for (final Entry<UUID, BigDecimal> entry : positiveAdjAmountsByItemId.entrySet()) {
+            final InvoiceItem adjustmentItem = invoiceApiHelper.createAdjustmentItem(originalInvoice,
+                                                                                     correctionInvoice.getId(),
+                                                                                     entry.getKey(),
+                                                                                     entry.getValue(),
+                                                                                     currency,
+                                                                                     effectiveDate,
+                                                                                     description,
+                                                                                     itemDetails,
+                                                                                     context);
+            if (adjustmentItem != null) {
+                correctionInvoice.addInvoiceItem(adjustmentItem);
+            }
+        }
+        if (correctionInvoice.getInvoiceItems().isEmpty()) {
             return null;
         }
-        correctionInvoice.addInvoiceItem(adjustmentItem);
 
         return new CorrectionInvoice(correctionInvoice, new CorrectionDescriptor(correctionInvoice.getId(), List.of(originalInvoice.getId()), immutableMode));
     }

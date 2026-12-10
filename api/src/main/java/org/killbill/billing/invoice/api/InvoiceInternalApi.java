@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import javax.annotation.Nullable;
+
 import org.joda.time.DateTime;
 import org.joda.time.LocalDate;
 import org.killbill.billing.callcontext.InternalCallContext;
@@ -64,6 +66,22 @@ public interface InvoiceInternalApi {
      */
     InvoicePayment recordRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
                                 String transactionExternalKey, InvoicePaymentStatus status, InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Same as above, with the immutable committed invoices mode captured once at the logical operation entry (issue #2332).
+     *
+     * @param capturedImmutableMode the captured mode, or null when it was not captured (e.g. completion of an attempt whose properties were not
+     *                              persisted): the refund is then recorded with the legacy behavior, which does not guarantee immutability.
+     *                              Recovering the mode in that case is not solved yet (AD-019).
+     */
+    InvoicePayment recordRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
+                                String transactionExternalKey, InvoicePaymentStatus status, @Nullable Boolean capturedImmutableMode, InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Current value of the immutable committed invoices mode for the tenant, to be captured once at the logical operation entry by callers
+     * outside the invoice module (issue #2332).
+     */
+    boolean isCommittedInvoiceImmutable(InternalTenantContext context);
 
     InvoicePayment recordChargeback(UUID paymentId, UUID paymentAttemptId, String chargebackTransactionExternalKey, BigDecimal amount, Currency currency, InternalCallContext context) throws InvoiceApiException;
 
