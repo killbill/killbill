@@ -18,6 +18,10 @@
 
 package org.killbill.billing.beatrix.extbus;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
@@ -40,6 +44,7 @@ import org.killbill.billing.events.CustomFieldCreationEvent;
 import org.killbill.billing.events.CustomFieldDeletionEvent;
 import org.killbill.billing.events.EffectiveSubscriptionInternalEvent;
 import org.killbill.billing.events.InvoiceAdjustmentInternalEvent;
+import org.killbill.billing.events.InvoiceCorrectionInternalEvent;
 import org.killbill.billing.events.InvoiceCreationInternalEvent;
 import org.killbill.billing.events.InvoiceNotificationInternalEvent;
 import org.killbill.billing.events.InvoicePaymentErrorInternalEvent;
@@ -109,10 +114,14 @@ public class BeatrixListener {
         // No BusDispatcherOptimizer logic on purpose
         final InternalCallContext internalContext = internalCallContextFactory.createInternalCallContext(event.getSearchKey2(), event.getSearchKey1(), "BeatrixListener", CallOrigin.INTERNAL, UserType.SYSTEM, event.getUserToken());
         try {
-            final BusEvent externalEvent = computeExtBusEventEntryFromBusInternalEvent(event, internalContext);
-            if (externalEvent != null) {
-                log.info("Sending extBusEvent='{}' from busEvent='{}'", externalEvent, event);
-                externalBus.post(externalEvent);
+            final List<BusEvent> externalEvents = event.getBusEventType() == BusInternalEventType.INVOICE_CORRECTION ?
+                                                  computeExtBusEventsFromInvoiceCorrection((InvoiceCorrectionInternalEvent) event, internalContext) :
+                                                  Collections.singletonList(computeExtBusEventEntryFromBusInternalEvent(event, internalContext));
+            for (final BusEvent externalEvent : externalEvents) {
+                if (externalEvent != null) {
+                    log.info("Sending extBusEvent='{}' from busEvent='{}'", externalEvent, event);
+                    externalBus.post(externalEvent);
+                }
             }
         } catch (final EventBusException e) {
             //
@@ -125,6 +134,16 @@ public class BeatrixListener {
         } catch (JsonProcessingException e) {
             log.warn("Failed to post event {}", event, e);
         }
+    }
+
+    // AD-062: one INVOICE_ADJUSTMENT per distinct original invoice. The bus is at-least-once, so consumers may see duplicates on redelivery.
+    private List<BusEvent> computeExtBusEventsFromInvoiceCorrection(final InvoiceCorrectionInternalEvent event, final InternalCallContext context) {
+        final TenantContext tenantContext = internalCallContextFactory.createTenantContext(context);
+        final List<BusEvent> externalEvents = new ArrayList<BusEvent>();
+        for (final UUID originalInvoiceId : new LinkedHashSet<UUID>(event.getOriginalInvoiceIds())) {
+            externalEvents.add(new DefaultBusExternalEvent(originalInvoiceId, ObjectType.INVOICE, ExtBusEventType.INVOICE_ADJUSTMENT, event.getAccountId(), tenantContext.getTenantId(), null, context.getAccountRecordId(), context.getTenantRecordId(), context.getUserToken()));
+        }
+        return externalEvents;
     }
 
     private BusEvent computeExtBusEventEntryFromBusInternalEvent(final BusInternalEvent event, final InternalCallContext context) throws JsonProcessingException {
@@ -235,6 +254,10 @@ public class BeatrixListener {
 
             case INVOICE_ADJUSTMENT:
                 final InvoiceAdjustmentInternalEvent realEventInvAdj = (InvoiceAdjustmentInternalEvent) event;
+                if (realEventInvAdj.getCorrectionInvoiceId() != null) {
+                    // Published from the explicit correction event instead (AD-062)
+                    return null;
+                }
                 objectType = ObjectType.INVOICE;
                 objectId = realEventInvAdj.getInvoiceId();
                 eventBusType = ExtBusEventType.INVOICE_ADJUSTMENT;

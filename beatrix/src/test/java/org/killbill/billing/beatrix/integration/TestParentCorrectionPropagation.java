@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -48,9 +49,13 @@ import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.ItemAdjInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
+import org.killbill.billing.notification.plugin.api.ExtBusEvent;
+import org.killbill.billing.notification.plugin.api.ExtBusEventType;
 import org.killbill.billing.util.UUIDs;
+import org.killbill.commons.eventbus.Subscribe;
 import org.mockito.Mockito;
 import org.testng.Assert;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 
 import com.google.inject.Inject;
@@ -65,6 +70,45 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
 
     @Inject
     private InvoiceDispatcher invoiceDispatcher;
+
+    private final List<UUID> externalAdjustmentObjectIds = new CopyOnWriteArrayList<>();
+    private final Object externalRecorder = new Object() {
+        @Subscribe
+        public void onExternal(final ExtBusEvent event) {
+            if (event.getEventType() == ExtBusEventType.INVOICE_ADJUSTMENT) {
+                externalAdjustmentObjectIds.add(event.getObjectId());
+            }
+        }
+    };
+
+    @AfterMethod(groups = "slow")
+    public void unregisterExternalRecorder() throws Exception {
+        externalBus.unregister(externalRecorder);
+    }
+
+    // AD-062: one external INVOICE_ADJUSTMENT per distinct original invoice, with no duplicate from the tagged settlement adjustment
+    @Test(groups = "slow")
+    public void testExternalAdjustmentPublishedOncePerOriginalInvoice() throws Exception {
+        final Scenario s = setup(ParentState.COMMITTED_UNPAID);
+        externalAdjustmentObjectIds.clear();
+        correctChild(s, new BigDecimal("5.00"));
+        Awaitility.await().atMost(20, TimeUnit.SECONDS).pollInterval(200, TimeUnit.MILLISECONDS).until(() -> parentInvoices(s).size() == s.parentInvoiceCount + 1);
+
+        Awaitility.await().atMost(20, TimeUnit.SECONDS).during(2, TimeUnit.SECONDS).until(() -> externalAdjustmentObjectIds.size() == 2);
+        Assert.assertEquals(externalAdjustmentObjectIds.stream().sorted().collect(Collectors.toList()),
+                            List.of(s.childInvoice.getId(), s.parentInvoice.getId()).stream().sorted().collect(Collectors.toList()));
+    }
+
+    @Test(groups = "slow")
+    public void testExternalAdjustmentPublishedOnceForDraftParent() throws Exception {
+        final Scenario s = setup(ParentState.DRAFT);
+        externalAdjustmentObjectIds.clear();
+        correctChild(s, new BigDecimal("5.00"));
+        awaitParentAdjustments(s, 1);
+
+        Awaitility.await().atMost(20, TimeUnit.SECONDS).during(2, TimeUnit.SECONDS).until(() -> externalAdjustmentObjectIds.size() == 1);
+        Assert.assertEquals(externalAdjustmentObjectIds, List.of(s.childInvoice.getId()));
+    }
 
     @Test(groups = "slow")
     public void testCorrectionOnDraftParent() throws Exception {
@@ -361,6 +405,8 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
 
         final List<Invoice> parentInvoices = invoiceUserApi.getInvoicesByAccount(parentAccount.getId(), false, false, true, callContext);
         final List<Invoice> childInvoices = invoiceUserApi.getInvoicesByAccount(childAccount.getId(), false, false, true, callContext);
+        externalAdjustmentObjectIds.clear();
+        externalBus.register(externalRecorder);
         return new Scenario(parentAccount, childAccount, childInvoices.get(1), parentInvoices.get(1), state, parentInvoices.size());
     }
 

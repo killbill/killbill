@@ -65,6 +65,7 @@ public class DefaultInvoiceAdjustmentEvent extends BusEventBase implements Invoi
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Override
     public UUID getCorrectionInvoiceId() {
         return correctionInvoiceId;
     }
