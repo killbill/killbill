@@ -35,12 +35,14 @@ import org.killbill.billing.events.BlockingTransitionInternalEvent;
 import org.killbill.billing.events.BusInternalEvent;
 import org.killbill.billing.events.ChangedField;
 import org.killbill.billing.events.EffectiveSubscriptionInternalEvent;
+import org.killbill.billing.events.InvoiceCorrectionInternalEvent;
 import org.killbill.billing.events.InvoiceCreationInternalEvent;
 import org.killbill.billing.events.RequestedSubscriptionInternalEvent;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceInternalApi;
 import org.killbill.billing.invoice.api.InvoiceListenerService;
 import org.killbill.billing.invoice.api.user.DefaultInvoiceAdjustmentEvent;
+import org.killbill.billing.invoice.api.user.DefaultInvoiceCreationEvent;
 import org.killbill.billing.platform.api.LifecycleHandlerType;
 import org.killbill.billing.platform.api.LifecycleHandlerType.LifecycleLevel;
 import org.killbill.billing.subscription.api.SubscriptionBaseTransitionType;
@@ -144,6 +146,11 @@ public class InvoiceListener extends RetryableService implements InvoiceListener
                                          new SubscriberAction<InvoiceCreationInternalEvent>() {
                                              @Override
                                              public void run(final InvoiceCreationInternalEvent event) {
+                                                 // A correction invoice is propagated to the parent by the correction event (AD-011), not by the legacy mirror
+                                                 if (event instanceof DefaultInvoiceCreationEvent && Boolean.TRUE.equals(((DefaultInvoiceCreationEvent) event).getCorrection())) {
+                                                     return;
+                                                 }
+
                                                  try {
                                                      // If this fail, technically we should park account when isParkAccountsOnAllExceptions is set but 
                                                      // since we can't extract account, there is nothing to park.
@@ -170,6 +177,12 @@ public class InvoiceListener extends RetryableService implements InvoiceListener
                                          new SubscriberAction<DefaultInvoiceAdjustmentEvent>() {
                                              @Override
                                              public void run(final DefaultInvoiceAdjustmentEvent event) {
+                                                 // Adjustments resulting from a correction invoice are propagated by the correction event (AD-011);
+                                                 // the legacy mirror would re-read the last ITEM_ADJ of the original invoice and duplicate it
+                                                 if (event.getCorrectionInvoiceId() != null) {
+                                                     return;
+                                                 }
+
                                                  try {
                                                      final InternalCallContext context = internalCallContextFactory.createInternalCallContext(event.getSearchKey2(), event.getSearchKey1(), "AdjustParentInvoice", CallOrigin.INTERNAL, UserType.SYSTEM, event.getUserToken());
                                                      final Account account = accountApi.getAccountById(event.getAccountId(), context);
@@ -185,6 +198,29 @@ public class InvoiceListener extends RetryableService implements InvoiceListener
                                                      log.warn("Failed to generate invoice for accountRecordId='{}', event='{}', account does not seem to exist", event.getSearchKey1(), event.getClass().getSimpleName(), e);
                                                  } catch (final RuntimeException e) {
                                                      log.warn("Failed to generate invoice for accountRecordId='{}', event='{}'", event.getSearchKey1(), event.getClass().getSimpleName(), e);
+                                                     throw e;
+                                                 }
+                                             }
+                                         });
+        subscriberQueueHandler.subscribe(InvoiceCorrectionInternalEvent.class,
+                                         new SubscriberAction<InvoiceCorrectionInternalEvent>() {
+                                             @Override
+                                             public void run(final InvoiceCorrectionInternalEvent event) {
+                                                 try {
+                                                     final InternalCallContext context = internalCallContextFactory.createInternalCallContext(event.getSearchKey2(), event.getSearchKey1(), "CorrectParentInvoice", CallOrigin.INTERNAL, UserType.SYSTEM, event.getUserToken());
+                                                     final Account account = accountApi.getAccountById(event.getAccountId(), context);
+
+                                                     if (isChildrenAccountAndPaymentDelegated(account)) {
+                                                         dispatcher.processParentInvoiceForCorrection(account, event, context);
+                                                     }
+                                                 } catch (final InvoiceApiException e) {
+                                                     // Swallowing would leave the parent balance wrong
+                                                     log.error("Failed to propagate correction to the parent for accountRecordId='{}', event='{}'", event.getSearchKey1(), event.getClass().getSimpleName(), e);
+                                                     throw new IllegalStateException(e);
+                                                 } catch (final AccountApiException e) {
+                                                     log.warn("Failed to propagate correction to the parent for accountRecordId='{}', event='{}', account does not seem to exist", event.getSearchKey1(), event.getClass().getSimpleName(), e);
+                                                 } catch (final RuntimeException e) {
+                                                     log.warn("Failed to propagate correction to the parent for accountRecordId='{}', event='{}'", event.getSearchKey1(), event.getClass().getSimpleName(), e);
                                                      throw e;
                                                  }
                                              }
@@ -326,6 +362,12 @@ public class InvoiceListener extends RetryableService implements InvoiceListener
                 log.warn("Failed to commit parent invoice for invoiceId='{}'", invoiceId, e);
             }
         }
+    }
+
+    @AllowConcurrentEvents
+    @Subscribe
+    public void handleChildrenInvoiceCorrectionEvent(final InvoiceCorrectionInternalEvent event) {
+        handleEvent(event);
     }
 
     @AllowConcurrentEvents

@@ -34,6 +34,7 @@ import org.killbill.billing.invoice.InvoiceTestSuiteWithEmbeddedDB;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoiceStatus;
+import org.killbill.billing.invoice.api.user.DefaultInvoiceAdjustmentEvent;
 import org.killbill.billing.invoice.api.user.DefaultInvoiceCreationEvent;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.ItemAdjInvoiceItem;
@@ -64,6 +65,12 @@ public class TestCorrectionDescriptorPersistence extends InvoiceTestSuiteWithEmb
 
         final List<InvoiceCorrectionInternalEvent> corrections = new CopyOnWriteArrayList<>();
         final List<InvoiceCreationInternalEvent> creations = new CopyOnWriteArrayList<>();
+        final List<DefaultInvoiceAdjustmentEvent> adjustments = new CopyOnWriteArrayList<>();
+
+        @Subscribe
+        public void onAdjustment(final DefaultInvoiceAdjustmentEvent event) {
+            adjustments.add(event);
+        }
 
         @Subscribe
         public void onCorrection(final InvoiceCorrectionInternalEvent event) {
@@ -88,7 +95,7 @@ public class TestCorrectionDescriptorPersistence extends InvoiceTestSuiteWithEmb
             final CorrectionDescriptor descriptor = new CorrectionDescriptor(correction.getId(), List.of(originalInvoiceId), true);
             invoiceDao.createInvoices(List.of(correction), null, Collections.emptySet(), null, null, true, descriptor, context);
 
-            waitFor(() -> !collector.corrections.isEmpty() && collector.creations.stream().anyMatch(e -> e.getInvoiceId().equals(correction.getId())));
+            waitFor(() -> !collector.corrections.isEmpty() && !collector.adjustments.isEmpty() && collector.creations.stream().anyMatch(e -> e.getInvoiceId().equals(correction.getId())));
 
             Assert.assertEquals(collector.corrections.size(), 1);
             final InvoiceCorrectionInternalEvent event = collector.corrections.get(0);
@@ -99,6 +106,11 @@ public class TestCorrectionDescriptorPersistence extends InvoiceTestSuiteWithEmb
 
             final InvoiceCreationInternalEvent creation = collector.creations.stream().filter(e -> e.getInvoiceId().equals(correction.getId())).findFirst().orElseThrow();
             Assert.assertEquals(((DefaultInvoiceCreationEvent) creation).getCorrection(), Boolean.TRUE);
+
+            // The CBA settlement against the original is announced as an adjustment tagged with the correction (IMP-008: the legacy mirror skips it)
+            Assert.assertEquals(collector.adjustments.size(), 1);
+            Assert.assertEquals(collector.adjustments.get(0).getInvoiceId(), originalInvoiceId);
+            Assert.assertEquals(collector.adjustments.get(0).getCorrectionInvoiceId(), correction.getId());
         } finally {
             bus.unregister(collector);
         }
@@ -133,8 +145,9 @@ public class TestCorrectionDescriptorPersistence extends InvoiceTestSuiteWithEmb
         try {
             final InvoiceModelDao invoice = correctionInvoice(original);
             invoiceDao.createInvoices(List.of(invoice), null, Collections.emptySet(), null, null, true, context);
-            waitFor(() -> collector.creations.stream().anyMatch(e -> e.getInvoiceId().equals(invoice.getId())));
+            waitFor(() -> !collector.adjustments.isEmpty() && collector.creations.stream().anyMatch(e -> e.getInvoiceId().equals(invoice.getId())));
             Assert.assertTrue(collector.creations.stream().allMatch(e -> ((DefaultInvoiceCreationEvent) e).getCorrection() == null));
+            Assert.assertTrue(collector.adjustments.stream().allMatch(e -> e.getCorrectionInvoiceId() == null));
             Assert.assertTrue(collector.corrections.isEmpty());
         } finally {
             bus.unregister(collector);

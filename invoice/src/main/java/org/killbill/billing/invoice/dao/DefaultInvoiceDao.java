@@ -664,7 +664,7 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                 // CBA COMPLEXITY...
                 //
                 // Optimized path where we don't need to refresh invoices
-                final CBALogicWrapper cbaWrapper = new CBALogicWrapper(accountId, invoiceCustomFields, invoicesTags, context, entitySqlDaoWrapperFactory);
+                final CBALogicWrapper cbaWrapper = new CBALogicWrapper(accountId, invoiceCustomFields, invoicesTags, correctionDescriptor != null ? correctionDescriptor.getCorrectionInvoiceId() : null, context, entitySqlDaoWrapperFactory);
                 if (createdInvoiceIds.equals(allInvoiceIds)) {
                     final List<InvoiceModelDao> cbaInvoicesInput = new ArrayList<>();
                     for (final UUID id : createdInvoiceIds) {
@@ -1371,9 +1371,16 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
     private void notifyBusOfInvoiceAdjustment(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                                               final UUID invoiceId, final UUID accountId,
                                               final UUID userToken, final InternalCallContext context) {
+        notifyBusOfInvoiceAdjustment(entitySqlDaoWrapperFactory, invoiceId, accountId, null, userToken, context);
+    }
+
+    private void notifyBusOfInvoiceAdjustment(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
+                                              final UUID invoiceId, final UUID accountId, @Nullable final UUID correctionInvoiceId,
+                                              final UUID userToken, final InternalCallContext context) {
         try {
             eventBus.postFromTransaction(new DefaultInvoiceAdjustmentEvent(invoiceId,
                                                                            accountId,
+                                                                           correctionInvoiceId,
                                                                            context.getAccountRecordId(),
                                                                            context.getTenantRecordId(),
                                                                            userToken),
@@ -1775,15 +1782,27 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
         private final List<Tag> invoicesTags;
         private final InternalCallContext context;
         private final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory;
+        // Tags the adjustment events resulting from a correction invoice, null otherwise
+        private final UUID correctionInvoiceId;
 
         public CBALogicWrapper(final UUID accountId,
                                final List<CustomField> invoiceCustomFields,
                                final List<Tag> invoicesTags,
                                final InternalCallContext context,
                                final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory) {
+            this(accountId, invoiceCustomFields, invoicesTags, null, context, entitySqlDaoWrapperFactory);
+        }
+
+        public CBALogicWrapper(final UUID accountId,
+                               final List<CustomField> invoiceCustomFields,
+                               final List<Tag> invoicesTags,
+                               @Nullable final UUID correctionInvoiceId,
+                               final InternalCallContext context,
+                               final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory) {
             this.accountId = accountId;
             this.invoiceCustomFields = invoiceCustomFields;
             this.invoicesTags = invoicesTags;
+            this.correctionInvoiceId = correctionInvoiceId;
             this.context = context;
             this.entitySqlDaoWrapperFactory = entitySqlDaoWrapperFactory;
         }
@@ -1809,7 +1828,7 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
             candidateModifiedInvoiceIds.addAll(resCbaInvoiceIds);
             final Set<UUID> modifiedInvoiceIds = Sets.difference(candidateModifiedInvoiceIds, excludedSet);
             for (UUID id : modifiedInvoiceIds) {
-                notifyBusOfInvoiceAdjustment(entitySqlDaoWrapperFactory, id, accountId, context.getUserToken(), context);
+                notifyBusOfInvoiceAdjustment(entitySqlDaoWrapperFactory, id, accountId, correctionInvoiceId, context.getUserToken(), context);
             }
         }
 
