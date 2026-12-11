@@ -17,6 +17,7 @@
 
 package org.killbill.billing.util.security.shiro.realm;
 
+import java.sql.Timestamp;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -28,8 +29,11 @@ import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.AuthorizationException;
+import org.apache.shiro.cache.MemoryConstrainedCacheManager;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.mgt.SecurityManager;
+import org.apache.shiro.subject.PrincipalCollection;
+import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.subject.support.DelegatingSubject;
 import org.apache.shiro.util.ThreadContext;
@@ -123,6 +127,34 @@ public class TestKillBillJdbcRealm extends UtilTestSuiteWithEmbeddedDB {
 
     }
 
+    @Test(groups = "slow", description = "Passwords hashed by Kill Bill with Shiro 2.x still match with Shiro 3.x")
+    public void testAuthenticationWithPasswordHashedWithShiro221() {
+        // Hashed with Shiro 2.2.1, as DefaultUserDao does, with the default 200000 iterations (see Shiro221FixtureGenerator.java.txt)
+        final String username = "shiro221";
+        final String password = "shiro-2.2.1-password";
+        final String passwordSalt = "c2hpcm8tMi4yLjEtZml4dHVyZS1zYWx0";
+        final String hashedPassword = "vkhxwKD1b8Az5Kb+0s9dSxB8QN9Ty38tvlU8X0LtmiJqbFEOM1U4qIWAE0B8EBnJWXdZvO1fi8R8ibLpbVKGjQ==";
+        dbi.withHandle(handle -> {
+            handle.execute("insert into users (username, password, password_salt, is_active, created_date, created_by) values (?, ?, ?, ?, ?, ?)",
+                           username,
+                           hashedPassword,
+                           passwordSalt,
+                           true,
+                           new Timestamp(System.currentTimeMillis()),
+                           "test");
+            return null;
+        });
+
+        final DelegatingSubject subject = new DelegatingSubject(securityManager);
+        securityManager.login(subject, new UsernamePasswordToken(username, password));
+
+        try {
+            securityManager.login(subject, new UsernamePasswordToken(username, "somethingelse"));
+            Assert.fail("Should not succeed to login with an incorrect password");
+        } catch (final AuthenticationException e) {
+        }
+    }
+
     @Test(groups = "slow")
     public void testEmptyPermissions() throws SecurityApiException {
         securityApi.addRoleDefinition("sanity1", null, callContext);
@@ -135,6 +167,26 @@ public class TestKillBillJdbcRealm extends UtilTestSuiteWithEmbeddedDB {
     @Test(groups = "slow")
     public void testInvalidPermissions() {
         testInvalidPermissionScenario(List.of("account:credit:vvvv"));
+        // Empty or blank parts, rejected by Shiro's strict parsing (https://github.com/killbill/killbill/issues/2372)
+        testInvalidPermissionScenario(List.of(":credit"));
+        testInvalidPermissionScenario(List.of("account:credit,"));
+        testInvalidPermissionScenario(List.of("account:,credit"));
+        testInvalidPermissionScenario(List.of("account:credit,,charge"));
+        testInvalidPermissionScenario(List.of(",account:credit"));
+        testInvalidPermissionScenario(List.of("account: "));
+        testInvalidPermissionScenario(List.of(" :*"));
+        testInvalidPermissionScenario(List.of("   "));
+        testInvalidPermissionScenario(List.of("account:charge", "invoice:credit,"));
+    }
+
+    @Test(groups = "slow")
+    public void testValidPermissionsWithStrictParsing() throws SecurityApiException {
+        // A trailing ':' still means the whole group (and is stored as 'group:*')
+        securityApi.addRoleDefinition("strict1", List.of("account:"), callContext);
+        validateUserRoles(securityApi.getRoleDefinition("strict1", callContext), List.of("account:*"));
+
+        securityApi.addRoleDefinition("strict2", List.of("*:*", "invoice:credit,charge"), callContext);
+        validateUserRoles(securityApi.getRoleDefinition("strict2", callContext), List.of("*:*", "invoice:credit,charge"));
     }
 
     @Test(groups = "slow")
@@ -229,6 +281,37 @@ public class TestKillBillJdbcRealm extends UtilTestSuiteWithEmbeddedDB {
             newSubject.checkPermission(Permission.TAG_CAN_CREATE_TAG_DEFINITION.toString());
             Assert.fail("Subject should not have rights to create tag definitions");
         } catch (AuthorizationException e) {
+        }
+    }
+
+    @Test(groups = "slow", description = "Role changes also apply to sessions created by Shiro 2.x, whose principals are a SimplePrincipalCollection")
+    public void testUpdateUserRolesWithLegacyPrincipals() throws SecurityApiException {
+        securityApi.addRoleDefinition("legacyFull", List.of("account:*", "tag:*"), callContext);
+        securityApi.addRoleDefinition("legacyRestricted", List.of("account:*"), callContext);
+
+        final String username = "legacy";
+        securityApi.addUserRoles(username, "legacyPassword", List.of("legacyFull"), callContext);
+
+        final KillBillJdbcRealm killBillJdbcRealm = (KillBillJdbcRealm) realms.stream()
+                                                                         .filter(realm -> realm instanceof KillBillJdbcRealm)
+                                                                         .findFirst()
+                                                                         .orElseThrow();
+        // The realm has no cache manager in this suite: give it one for this test only
+        killBillJdbcRealm.setCacheManager(new MemoryConstrainedCacheManager());
+        try {
+            // What a session serialized by Shiro 2.2.1 holds once restored (see TestJDBCSessionDao#testReadSessionStoredWithShiro221)
+            final PrincipalCollection legacyPrincipals = new SimplePrincipalCollection(username, killBillJdbcRealm.getName());
+            Assert.assertTrue(killBillJdbcRealm.isPermitted(legacyPrincipals, Permission.TAG_CAN_CREATE_TAG_DEFINITION.toString()));
+            Assert.assertNotNull(killBillJdbcRealm.getAuthorizationCache().get(legacyPrincipals));
+
+            securityApi.updateUserRoles(username, List.of("legacyRestricted"), callContext);
+
+            Assert.assertNull(killBillJdbcRealm.getAuthorizationCache().get(legacyPrincipals));
+            Assert.assertTrue(killBillJdbcRealm.isPermitted(legacyPrincipals, Permission.ACCOUNT_CAN_CHARGE.toString()));
+            Assert.assertFalse(killBillJdbcRealm.isPermitted(legacyPrincipals, Permission.TAG_CAN_CREATE_TAG_DEFINITION.toString()));
+        } finally {
+            killBillJdbcRealm.setAuthorizationCache(null);
+            killBillJdbcRealm.setCacheManager(null);
         }
     }
 

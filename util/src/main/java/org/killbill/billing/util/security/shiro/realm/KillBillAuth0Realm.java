@@ -56,9 +56,8 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.AuthorizationInfo;
 import org.apache.shiro.authz.SimpleAuthorizationInfo;
 import org.apache.shiro.realm.AuthorizingRealm;
-import org.apache.shiro.subject.MutablePrincipalCollection;
+import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.PrincipalCollection;
-import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.killbill.commons.utils.Strings;
 import org.killbill.commons.utils.annotation.VisibleForTesting;
 import org.killbill.billing.util.config.definition.SecurityConfig;
@@ -212,8 +211,8 @@ public class KillBillAuth0Realm extends AuthorizingRealm {
                     }
                     simpleAuthorizationInfo.setStringPermissions(permissions);
 
-                    final MutablePrincipalCollection principals = new SimplePrincipalCollection();
-                    principals.add(principal, getName());
+                    // Shiro 3.x: the key must match the ImmutablePrincipalCollection built by SimpleAuthenticationInfo below
+                    final PrincipalCollection principals = ImmutablePrincipalCollection.ofSinglePrincipal(principal, getName());
                     final Object authorizationCacheKey = getAuthorizationCacheKey(principals);
 
                     authorizationCache.put(authorizationCacheKey, simpleAuthorizationInfo);

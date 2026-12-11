@@ -299,11 +299,6 @@
     </Match>
 
     <!-- MODULE: Profiles -->
-    <Match>
-        <Class name="org.apache.shiro.guice.web.ShiroWebModuleWith435" />
-        <Bug pattern="EI_EXPOSE_REP2" />
-    </Match>
-
     <!-- See the log message: "Failed to register for event notifications, this is bad exiting!". -->
     <Match>
         <Class name="org.killbill.billing.server.listeners.KillbillGuiceListener" />
