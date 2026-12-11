@@ -773,12 +773,8 @@ public class DefaultSubscriptionBase extends EntityBase implements SubscriptionB
             // The alignment is computed on LocalDate and loses the time of day: when the change is effective on a BCD
             // but after that day's billing instant (account reference time), the aligned date lands before the change
             // itself - possibly before or on top of the current transition (see #2291). Defer it to the next billing date,
-            // stepping the same way BillCycleDayCalculator.alignToNextBillCycleDate does: by one month to the next BCD for
-            // month-based periods (which, like the rest of this alignment, is not anchored on multi-month cycle boundaries),
-            // by one period otherwise.
-            final boolean isMonthBased = (billingPeriod.getPeriod().getMonths() | billingPeriod.getPeriod().getYears()) > 0;
-            final LocalDate proposedDate = isMonthBased ? resultingLocalDate.plusMonths(1) : resultingLocalDate.plus(billingPeriod.getPeriod());
-            final LocalDate nextBillCycleDate = BillCycleDayCalculator.alignProposedBillCycleDate(proposedDate, bcd, billingPeriod);
+            // i.e. the first billing cycle boundary strictly after the aligned date (see #2368).
+            final LocalDate nextBillCycleDate = BillCycleDayCalculator.alignToNextBillCycleDate(prevTransitionDate, context.toUTCDateTime(resultingLocalDate.plusDays(1)), bcd, billingPeriod, context);
             return context.toUTCDateTime(nextBillCycleDate);
         }
         return candidateResult;
