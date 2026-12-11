@@ -25,13 +25,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.killbill.billing.callcontext.InternalTenantContext;
 import org.killbill.billing.invoice.InvoiceTestSuiteNoDB;
 import org.killbill.billing.invoice.api.InvoiceApiException;
-import org.killbill.billing.invoice.api.InvoiceApiHelper;
 import org.killbill.billing.invoice.api.InvoicePayment;
 import org.killbill.billing.invoice.api.InvoicePaymentStatus;
 import org.killbill.billing.invoice.api.InvoicePaymentType;
+import org.killbill.billing.invoice.api.RefundCorrectionRecorder;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoicePaymentModelDao;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
+import org.killbill.billing.util.config.definition.InvoiceConfig;
 import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -43,11 +44,10 @@ import static org.mockito.Mockito.when;
 public class TestDefaultInvoiceInternalApiUnit extends InvoiceTestSuiteNoDB {
 
     private final InvoiceDao invoiceDao = mock(InvoiceDao.class);
-    private final InvoiceApiHelper invoiceApiHelper = mock(InvoiceApiHelper.class);
     private final InternalCallContextFactory internalCallContextFactory = mock(InternalCallContextFactory.class);
 
     private DefaultInvoiceInternalApi createInvoiceInternalApi() {
-        final DefaultInvoiceInternalApi toSpy = new DefaultInvoiceInternalApi(invoiceDao, invoiceApiHelper, internalCallContextFactory);
+        final DefaultInvoiceInternalApi toSpy = new DefaultInvoiceInternalApi(invoiceDao, mock(RefundCorrectionRecorder.class), mock(InvoiceConfig.class), internalCallContextFactory);
         return Mockito.spy(toSpy);
     }
 

@@ -65,6 +65,7 @@ import org.killbill.billing.invoice.api.InvoicePaymentStatus;
 import org.killbill.billing.invoice.api.InvoicePaymentType;
 import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.api.user.DefaultInvoiceAdjustmentEvent;
+import org.killbill.billing.invoice.api.user.DefaultInvoiceCorrectionEvent;
 import org.killbill.billing.invoice.api.user.DefaultInvoiceCreationEvent;
 import org.killbill.billing.invoice.dao.serialization.BillingEventSerializer;
 import org.killbill.billing.invoice.model.CreditAdjInvoiceItem;
@@ -443,180 +444,274 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                                                     @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
                                                     final boolean returnCreatedInvoiceItems,
                                                     final InternalCallContext context) {
+        return createInvoicesInTransaction(inputInvoices, billingEvents, trackingIds, callbackDateTimePerSubscriptions, existingInvoiceMetadataOrNull, returnCreatedInvoiceItems, false, null, context);
+    }
+
+    @Override
+    public List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
+                                                    @Nullable final BillingEventSet billingEvents,
+                                                    final Set<InvoiceTrackingModelDao> trackingIds,
+                                                    @Nullable final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                                    @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                                    final boolean returnCreatedInvoiceItems,
+                                                    final boolean immutableMode,
+                                                    final InternalCallContext context) throws InvoiceApiException {
+        try {
+            return createInvoicesInTransaction(inputInvoices, billingEvents, trackingIds, callbackDateTimePerSubscriptions, existingInvoiceMetadataOrNull, returnCreatedInvoiceItems, immutableMode, null, context);
+        } catch (final RuntimeException e) {
+            // The transaction wrapper reports checked exceptions as the cause of a RuntimeException
+            if (e.getCause() instanceof InvoiceApiException) {
+                throw (InvoiceApiException) e.getCause();
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
+                                                    @Nullable final BillingEventSet billingEvents,
+                                                    final Set<InvoiceTrackingModelDao> trackingIds,
+                                                    @Nullable final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                                    @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                                    final boolean returnCreatedInvoiceItems,
+                                                    final CorrectionDescriptor correctionDescriptor,
+                                                    final InternalCallContext context) throws InvoiceApiException {
+        try {
+            return createInvoicesInTransaction(inputInvoices, billingEvents, trackingIds, callbackDateTimePerSubscriptions, existingInvoiceMetadataOrNull, returnCreatedInvoiceItems, correctionDescriptor.isImmutableMode(), correctionDescriptor, context);
+        } catch (final RuntimeException e) {
+            if (e.getCause() instanceof InvoiceApiException) {
+                throw (InvoiceApiException) e.getCause();
+            }
+            throw e;
+        }
+    }
+
+    private List<InvoiceItemModelDao> createInvoicesInTransaction(final Iterable<InvoiceModelDao> inputInvoices,
+                                                                  @Nullable final BillingEventSet billingEvents,
+                                                                  final Set<InvoiceTrackingModelDao> trackingIds,
+                                                                  @Nullable final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                                                  @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                                                  final boolean returnCreatedInvoiceItems,
+                                                                  final boolean immutableMode,
+                                                                  @Nullable final CorrectionDescriptor correctionDescriptor,
+                                                                  final InternalCallContext context) {
+        if (Iterables.isEmpty(inputInvoices)) {
+            return Collections.emptyList();
+        }
+
+        final List<CustomField> invoiceCustomFields = getInvoiceCustomFields(context);
+        final List<Tag> invoicesTags = getInvoicesTags(context);
+
+        return transactionalSqlDao.execute(false, new EntitySqlDaoTransactionWrapper<List<InvoiceItemModelDao>>() {
+            @Override
+            public List<InvoiceItemModelDao> inTransaction(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory) throws Exception {
+                return createInvoicesFromTransaction(entitySqlDaoWrapperFactory, inputInvoices, billingEvents, trackingIds, callbackDateTimePerSubscriptions, existingInvoiceMetadataOrNull,
+                                                     returnCreatedInvoiceItems, immutableMode, correctionDescriptor, invoiceCustomFields, invoicesTags, context);
+            }
+        });
+    }
+
+    // Body of createInvoicesInTransaction, also used to persist a correction invoice within another transaction (refund)
+    private List<InvoiceItemModelDao> createInvoicesFromTransaction(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
+                                                                    final Iterable<InvoiceModelDao> inputInvoices,
+                                                                    @Nullable final BillingEventSet billingEvents,
+                                                                    final Set<InvoiceTrackingModelDao> trackingIds,
+                                                                    @Nullable final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                                                    @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                                                    final boolean returnCreatedInvoiceItems,
+                                                                    final boolean immutableMode,
+                                                                    @Nullable final CorrectionDescriptor correctionDescriptor,
+                                                                    final List<CustomField> invoiceCustomFields,
+                                                                    final List<Tag> invoicesTags,
+                                                                    final InternalCallContext context) throws Exception {
         // Track invoices that are being created
-        final Set<UUID> createdInvoiceIds = new HashSet<UUID>();
+        final Set<UUID> createdInvoiceIds = new HashSet<>();
         // Track invoices that already exist but are being committed -- AUTO_INVOICING_REUSE_DRAFT mode
-        final Set<UUID> committedReusedInvoiceId = new HashSet<UUID>();
+        final Collection<UUID> committedReusedInvoiceId = new HashSet<>();
         // Track all invoices that are referenced through all invoiceItems
-        final Set<UUID> allInvoiceIds = new HashSet<UUID>();
+        final Set<UUID> allInvoiceIds = new HashSet<>();
         // Track invoices that are committed but were not created or reused -- to sent the InvoiceAdjustment bus event
-        final Set<UUID> adjustedCommittedInvoiceIds = new HashSet<UUID>();
+        final Set<UUID> adjustedCommittedInvoiceIds = new HashSet<>();
 
         // Track set of invoices being referenced - note that input invoices can be used as 'containers' with items that belong to them
         // However, if this is the case, we expect the invoice to exist
-        final Collection<UUID> invoiceIdsReferencedFromItems = new HashSet<UUID>();
+        final Collection<UUID> invoiceIdsReferencedFromItems = new HashSet<>();
         for (final InvoiceModelDao invoiceModelDao : inputInvoices) {
             for (final InvoiceItemModelDao invoiceItemModelDao : invoiceModelDao.getInvoiceItems()) {
                 invoiceIdsReferencedFromItems.add(invoiceItemModelDao.getInvoiceId());
             }
         }
 
-        if (Iterables.isEmpty(inputInvoices)) {
-            return Collections.emptyList();
-        }
         final UUID accountId = inputInvoices.iterator().next().getAccountId();
 
-        final List<CustomField> invoiceCustomFields = getInvoiceCustomFields(context);
-        final List<Tag> invoicesTags = getInvoicesTags(context);
+        final Map<UUID, InvoiceModelDao> inputInvoicesById = new HashMap<>();
+        final InvoiceSqlDao invoiceSqlDao = entitySqlDaoWrapperFactory.become(InvoiceSqlDao.class);
+        final InvoiceItemSqlDao transInvoiceItemSqlDao = entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class);
+        final InvoiceBillingEventSqlDao billingEventSqlDao = entitySqlDaoWrapperFactory.become(InvoiceBillingEventSqlDao.class);
 
-        final Map<UUID, InvoiceModelDao> inputInvoicesById = new HashMap<UUID, InvoiceModelDao>();
-        return transactionalSqlDao.execute(false, new EntitySqlDaoTransactionWrapper<List<InvoiceItemModelDao>>() {
-            @Override
-            public List<InvoiceItemModelDao> inTransaction(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory) throws Exception {
-                final InvoiceSqlDao invoiceSqlDao = entitySqlDaoWrapperFactory.become(InvoiceSqlDao.class);
-                final InvoiceItemSqlDao transInvoiceItemSqlDao = entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class);
-                final InvoiceBillingEventSqlDao billingEventSqlDao = entitySqlDaoWrapperFactory.become(InvoiceBillingEventSqlDao.class);
+        final ExistingInvoiceMetadata existingInvoiceMetadata;
+        if (existingInvoiceMetadataOrNull == null) {
+            existingInvoiceMetadata = new ExistingInvoiceMetadata(invoiceSqlDao, transInvoiceItemSqlDao);
+        } else {
+            existingInvoiceMetadata = existingInvoiceMetadataOrNull;
+        }
 
-                final ExistingInvoiceMetadata existingInvoiceMetadata;
-                if (existingInvoiceMetadataOrNull == null) {
-                    existingInvoiceMetadata = new ExistingInvoiceMetadata(invoiceSqlDao, transInvoiceItemSqlDao);
-                } else {
-                    existingInvoiceMetadata = existingInvoiceMetadataOrNull;
-                }
-
-                final List<InvoiceItemModelDao> invoiceItemsToCreate = new LinkedList<InvoiceItemModelDao>();
-                UUID grpId = null;
-                for (final InvoiceModelDao invoiceModelDao : inputInvoices) {
-                    inputInvoicesById.put(invoiceModelDao.getId(), invoiceModelDao);
-                    final boolean isNotShellInvoice = invoiceIdsReferencedFromItems.remove(invoiceModelDao.getId());
-
-                    final InvoiceModelDao invoiceOnDisk = existingInvoiceMetadata.getExistingInvoice(invoiceModelDao.getId(), context);
-                    if (isNotShellInvoice) {
-                        // Create the invoice if this is not a shell invoice and it does not already exist
-                        if (invoiceOnDisk == null) {
-                            if (grpId == null) {
-                                grpId = invoiceModelDao.getId();
-                            }
-                            invoiceModelDao.setGrpId(grpId);
-                            createAndRefresh(invoiceSqlDao, invoiceModelDao, context);
-                            if (billingEvents != null) {
-                                billingEventSqlDao.create(new InvoiceBillingEventModelDao(invoiceModelDao.getId(), BillingEventSerializer.serialize(billingEvents), context.getCreatedDate()), context);
-                            }
-                            createdInvoiceIds.add(invoiceModelDao.getId());
-
-                            if (invoiceModelDao.getInvoiceNumber() != null) {
-                                // In 0.26+, we could consider an ALTER table to add the number to the table
-                                // TODO Should an event be sent?
-                                final CustomField invoiceSequenceNumberCustomField = new IntegerCustomField(INVOICE_SEQUENCE_NUMBER, invoiceModelDao.getInvoiceNumber(), ObjectType.INVOICE, invoiceModelDao.getId(), context.getCreatedDate());
-                                customFieldInternalApi.addCustomFieldsFromTransaction(entitySqlDaoWrapperFactory.getHandle(), List.of(invoiceSequenceNumberCustomField), context);
-                            }
-                        } else {
-
-                            // Allow transition from DRAFT to COMMITTED or keep current status
-                            InvoiceStatus newStatus = invoiceOnDisk.getStatus();
-                            boolean statusUpdated = false;
-                            if (InvoiceStatus.COMMITTED == invoiceModelDao.getStatus() && InvoiceStatus.DRAFT == invoiceOnDisk.getStatus()) {
-                                statusUpdated = true;
-                                newStatus = InvoiceStatus.COMMITTED;
-                            }
-
-                            // Update if target date is specified and prev targetDate was either null or prior to new date
-                            LocalDate newTargetDate = invoiceOnDisk.getTargetDate();
-                            boolean targetDateUpdated = false;
-                            if (invoiceModelDao.getTargetDate() != null &&
-                                (invoiceOnDisk.getTargetDate() == null || invoiceOnDisk.getTargetDate().compareTo(invoiceModelDao.getTargetDate()) < 0)) {
-                                targetDateUpdated = true;
-                                newTargetDate = invoiceModelDao.getTargetDate();
-                            }
-
-                            if (statusUpdated || targetDateUpdated) {
-                                invoiceSqlDao.updateStatusAndTargetDate(invoiceModelDao.getId().toString(), newStatus.toString(), newTargetDate, context);
-                                committedReusedInvoiceId.add(invoiceModelDao.getId());
-                            }
-                        }
+        // State of the invoices before any write of this transaction: items may belong to invoices other than their container,
+        // and the invoices created or committed below must not be mistaken for already committed ones.
+        final Map<UUID, InvoiceModelDao> invoicesOnDiskBeforeWrite = new HashMap<>();
+        if (immutableMode) {
+            for (final InvoiceModelDao invoiceModelDao : inputInvoices) {
+                for (final InvoiceItemModelDao invoiceItemModelDao : invoiceModelDao.getInvoiceItems()) {
+                    final UUID itemInvoiceId = invoiceItemModelDao.getInvoiceId();
+                    if (!invoicesOnDiskBeforeWrite.containsKey(itemInvoiceId)) {
+                        invoicesOnDiskBeforeWrite.put(itemInvoiceId, invoiceSqlDao.getById(itemInvoiceId.toString(), context));
                     }
-
-                    // Create the invoice items if needed (note: they may not necessarily belong to that invoice)
-                    for (final InvoiceItemModelDao invoiceItemModelDao : invoiceModelDao.getInvoiceItems()) {
-                        final InvoiceItemModelDao existingInvoiceItem = existingInvoiceMetadata.getExistingInvoiceItem(invoiceItemModelDao.getId(), context);
-                        // Because of AUTO_INVOICING_REUSE_DRAFT we expect an invoice were items might already exist.
-                        // Also for ALLOWED_INVOICE_ITEM_TYPES, we expect plugins to potentially modify the amount
-                        if (existingInvoiceItem == null) {
-                            invoiceItemsToCreate.add(invoiceItemModelDao);
-                            allInvoiceIds.add(invoiceItemModelDao.getInvoiceId());
-                        } else if (InvoicePluginDispatcher.ALLOWED_INVOICE_ITEM_TYPES.contains(invoiceItemModelDao.getType()) &&
-                                   // The restriction on the amount is to deal with https://github.com/killbill/killbill/issues/993 - and ensure that duplicate
-                                   // items would not be re-written
-                                   (invoiceItemModelDao.getAmount().compareTo(existingInvoiceItem.getAmount()) != 0)) {
-                            if (checkAgainstExistingInvoiceItemState(existingInvoiceItem, invoiceItemModelDao)) {
-                                transInvoiceItemSqlDao.updateItemFields(invoiceItemModelDao.getId().toString(), invoiceItemModelDao.getAmount(), invoiceItemModelDao.getRate(), invoiceItemModelDao.getDescription(), invoiceItemModelDao.getQuantity(), invoiceItemModelDao.getItemDetails(), context);
-                            }
-                        }
-                    }
-                    final boolean wasInvoiceCreatedOrCommitted = createdInvoiceIds.contains(invoiceModelDao.getId()) ||
-                                                                 committedReusedInvoiceId.contains(invoiceModelDao.getId());
-
-                    final boolean hasInvoiceBeenAdjusted = allInvoiceIds.contains(invoiceModelDao.getId());
-
-                    if (InvoiceStatus.COMMITTED.equals(invoiceModelDao.getStatus())) {
-                        if (wasInvoiceCreatedOrCommitted) {
-                            notifyBusOfInvoiceCreation(entitySqlDaoWrapperFactory, invoiceModelDao, context);
-                        } else if (hasInvoiceBeenAdjusted) {
-                            adjustedCommittedInvoiceIds.add(invoiceModelDao.getId());
-                        }
-                    } else if (wasInvoiceCreatedOrCommitted && invoiceModelDao.isParentInvoice()) {
-                        notifyOfParentInvoiceCreation(entitySqlDaoWrapperFactory, invoiceModelDao, context);
-                    }
-
-                    // We always add the future notifications when the callbackDateTimePerSubscriptions is not empty (incl. DRAFT invoices containing RECURRING items created using AUTO_INVOICING_DRAFT feature)
-                    notifyOfFutureBillingEvents(entitySqlDaoWrapperFactory, invoiceModelDao.getAccountId(), callbackDateTimePerSubscriptions, context);
-                }
-
-                // Verify invoices remaining through input items exist (if not already created before)
-                for (final UUID invoiceId : invoiceIdsReferencedFromItems) {
-                    final InvoiceModelDao tmp = invoiceSqlDao.getById(invoiceId.toString(), context);
-                    if (tmp == null) {
-                        throw new InvoiceApiException(ErrorCode.INVOICE_NOT_FOUND, invoiceId);
-                    }
-                }
-
-
-                // Bulk insert the invoice items
-                createInvoiceItemsFromTransaction(transInvoiceItemSqlDao, invoiceItemsToCreate, context);
-
-                // CBA COMPLEXITY...
-                //
-                // Optimized path where we don't need to refresh invoices
-                final CBALogicWrapper cbaWrapper = new CBALogicWrapper(accountId, invoiceCustomFields, invoicesTags, context, entitySqlDaoWrapperFactory);
-                if (createdInvoiceIds.equals(allInvoiceIds)) {
-                    final List<InvoiceModelDao> cbaInvoicesInput = new ArrayList<>();
-                    for (final UUID id : createdInvoiceIds) {
-                        cbaInvoicesInput.add(inputInvoicesById.get(id));
-                    }
-                    cbaWrapper.runCBALogicWithNotificationEvents(adjustedCommittedInvoiceIds, createdInvoiceIds, cbaInvoicesInput);
-                } else {
-                    cbaWrapper.runCBALogicWithNotificationEvents(adjustedCommittedInvoiceIds, createdInvoiceIds, allInvoiceIds);
-                }
-
-                if (trackingIds != null && !trackingIds.isEmpty()) {
-                    final InvoiceTrackingSqlDao trackingIdsSqlDao = entitySqlDaoWrapperFactory.become(InvoiceTrackingSqlDao.class);
-                    trackingIdsSqlDao.create(trackingIds, context);
-                }
-
-                if (returnCreatedInvoiceItems) {
-                    if (invoiceItemsToCreate.isEmpty()) {
-                        return Collections.emptyList();
-                    } else {
-                        final List<String> inovoiceIds = invoiceItemsToCreate.stream()
-                                                                             .map(input -> input.getId().toString())
-                                                                             .collect(Collectors.toUnmodifiableList());
-                        return transInvoiceItemSqlDao.getByIds(inovoiceIds, context);
-                    }
-                } else {
-                    return null;
                 }
             }
-        });
+        }
+
+        final List<InvoiceItemModelDao> invoiceItemsToCreate = new LinkedList<InvoiceItemModelDao>();
+        UUID grpId = null;
+        for (final InvoiceModelDao invoiceModelDao : inputInvoices) {
+            inputInvoicesById.put(invoiceModelDao.getId(), invoiceModelDao);
+            final boolean isNotShellInvoice = invoiceIdsReferencedFromItems.remove(invoiceModelDao.getId());
+
+            final InvoiceModelDao invoiceOnDisk = existingInvoiceMetadata.getExistingInvoice(invoiceModelDao.getId(), context);
+            if (isNotShellInvoice) {
+                // Create the invoice if this is not a shell invoice and it does not already exist
+                if (invoiceOnDisk == null) {
+                    if (grpId == null) {
+                        grpId = invoiceModelDao.getId();
+                    }
+                    invoiceModelDao.setGrpId(grpId);
+                    createAndRefresh(invoiceSqlDao, invoiceModelDao, context);
+                    if (billingEvents != null) {
+                        billingEventSqlDao.create(new InvoiceBillingEventModelDao(invoiceModelDao.getId(), BillingEventSerializer.serialize(billingEvents), context.getCreatedDate()), context);
+                    }
+                    createdInvoiceIds.add(invoiceModelDao.getId());
+
+                    if (invoiceModelDao.getInvoiceNumber() != null) {
+                        // In 0.26+, we could consider an ALTER table to add the number to the table
+                        // TODO Should an event be sent?
+                        final CustomField invoiceSequenceNumberCustomField = new IntegerCustomField(INVOICE_SEQUENCE_NUMBER, invoiceModelDao.getInvoiceNumber(), ObjectType.INVOICE, invoiceModelDao.getId(), context.getCreatedDate());
+                        customFieldInternalApi.addCustomFieldsFromTransaction(entitySqlDaoWrapperFactory.getHandle(), List.of(invoiceSequenceNumberCustomField), context);
+                    }
+                } else {
+
+                    // Allow transition from DRAFT to COMMITTED or keep current status
+                    InvoiceStatus newStatus = invoiceOnDisk.getStatus();
+                    boolean statusUpdated = false;
+                    if (InvoiceStatus.COMMITTED == invoiceModelDao.getStatus() && InvoiceStatus.DRAFT == invoiceOnDisk.getStatus()) {
+                        statusUpdated = true;
+                        newStatus = InvoiceStatus.COMMITTED;
+                    }
+
+                    // Update if target date is specified and prev targetDate was either null or prior to new date
+                    LocalDate newTargetDate = invoiceOnDisk.getTargetDate();
+                    boolean targetDateUpdated = false;
+                    if (invoiceModelDao.getTargetDate() != null &&
+                        (invoiceOnDisk.getTargetDate() == null || invoiceOnDisk.getTargetDate().compareTo(invoiceModelDao.getTargetDate()) < 0)) {
+                        targetDateUpdated = true;
+                        newTargetDate = invoiceModelDao.getTargetDate();
+                    }
+
+                    if (statusUpdated || targetDateUpdated) {
+                        invoiceSqlDao.updateStatusAndTargetDate(invoiceModelDao.getId().toString(), newStatus.toString(), newTargetDate, context);
+                        committedReusedInvoiceId.add(invoiceModelDao.getId());
+                    }
+                }
+            }
+
+            // Create the invoice items if needed (note: they may not necessarily belong to that invoice)
+            for (final InvoiceItemModelDao invoiceItemModelDao : invoiceModelDao.getInvoiceItems()) {
+                final InvoiceItemModelDao existingInvoiceItem = existingInvoiceMetadata.getExistingInvoiceItem(invoiceItemModelDao.getId(), context);
+                // Because of AUTO_INVOICING_REUSE_DRAFT we expect an invoice were items might already exist.
+                // Also for ALLOWED_INVOICE_ITEM_TYPES, we expect plugins to potentially modify the amount
+                if (existingInvoiceItem == null) {
+                    ImmutabilityGuard.assertWritable(invoicesOnDiskBeforeWrite.get(invoiceItemModelDao.getInvoiceId()), WriteKind.ADD_ITEM, immutableMode);
+                    invoiceItemsToCreate.add(invoiceItemModelDao);
+                    allInvoiceIds.add(invoiceItemModelDao.getInvoiceId());
+                } else if (InvoicePluginDispatcher.ALLOWED_INVOICE_ITEM_TYPES.contains(invoiceItemModelDao.getType()) &&
+                           // The restriction on the amount is to deal with https://github.com/killbill/killbill/issues/993 - and ensure that duplicate
+                           // items would not be re-written
+                           (invoiceItemModelDao.getAmount().compareTo(existingInvoiceItem.getAmount()) != 0)) {
+                    if (checkAgainstExistingInvoiceItemState(existingInvoiceItem, invoiceItemModelDao)) {
+                        ImmutabilityGuard.assertWritable(invoicesOnDiskBeforeWrite.get(invoiceItemModelDao.getInvoiceId()), WriteKind.UPDATE_ITEM_AMOUNT, immutableMode);
+                        transInvoiceItemSqlDao.updateItemFields(invoiceItemModelDao.getId().toString(), invoiceItemModelDao.getAmount(), invoiceItemModelDao.getRate(), invoiceItemModelDao.getDescription(), invoiceItemModelDao.getQuantity(), invoiceItemModelDao.getItemDetails(), context);
+                    }
+                }
+            }
+            final boolean wasInvoiceCreatedOrCommitted = createdInvoiceIds.contains(invoiceModelDao.getId()) ||
+                                                         committedReusedInvoiceId.contains(invoiceModelDao.getId());
+
+            final boolean hasInvoiceBeenAdjusted = allInvoiceIds.contains(invoiceModelDao.getId());
+
+            if (InvoiceStatus.COMMITTED.equals(invoiceModelDao.getStatus())) {
+                if (wasInvoiceCreatedOrCommitted) {
+                    final boolean isCorrectionInvoice = correctionDescriptor != null && correctionDescriptor.getCorrectionInvoiceId().equals(invoiceModelDao.getId());
+                    notifyBusOfInvoiceCreation(entitySqlDaoWrapperFactory, invoiceModelDao, isCorrectionInvoice ? Boolean.TRUE : null, context);
+                } else if (hasInvoiceBeenAdjusted) {
+                    adjustedCommittedInvoiceIds.add(invoiceModelDao.getId());
+                }
+            } else if (wasInvoiceCreatedOrCommitted && invoiceModelDao.isParentInvoice()) {
+                notifyOfParentInvoiceCreation(entitySqlDaoWrapperFactory, invoiceModelDao, context);
+            }
+
+            // We always add the future notifications when the callbackDateTimePerSubscriptions is not empty (incl. DRAFT invoices containing RECURRING items created using AUTO_INVOICING_DRAFT feature)
+            notifyOfFutureBillingEvents(entitySqlDaoWrapperFactory, invoiceModelDao.getAccountId(), callbackDateTimePerSubscriptions, context);
+        }
+
+        if (correctionDescriptor != null) {
+            // The correction event is persisted in the same transaction as the correction invoice
+            if (!createdInvoiceIds.contains(correctionDescriptor.getCorrectionInvoiceId())) {
+                throw new IllegalStateException("Correction invoice " + correctionDescriptor.getCorrectionInvoiceId() + " is not created by this call");
+            }
+            notifyBusOfInvoiceCorrection(entitySqlDaoWrapperFactory, correctionDescriptor, accountId, context);
+        }
+
+        // Verify invoices remaining through input items exist (if not already created before)
+        for (final UUID invoiceId : invoiceIdsReferencedFromItems) {
+            final InvoiceModelDao tmp = invoiceSqlDao.getById(invoiceId.toString(), context);
+            if (tmp == null) {
+                throw new InvoiceApiException(ErrorCode.INVOICE_NOT_FOUND, invoiceId);
+            }
+        }
+
+
+        // Bulk insert the invoice items
+        createInvoiceItemsFromTransaction(transInvoiceItemSqlDao, invoiceItemsToCreate, context);
+
+        // CBA COMPLEXITY...
+        //
+        // Optimized path where we don't need to refresh invoices
+        final CBALogicWrapper cbaWrapper = new CBALogicWrapper(accountId, invoiceCustomFields, invoicesTags, correctionDescriptor != null ? correctionDescriptor.getCorrectionInvoiceId() : null, context, entitySqlDaoWrapperFactory);
+        if (createdInvoiceIds.equals(allInvoiceIds)) {
+            final List<InvoiceModelDao> cbaInvoicesInput = new ArrayList<>();
+            for (final UUID id : createdInvoiceIds) {
+                cbaInvoicesInput.add(inputInvoicesById.get(id));
+            }
+            cbaWrapper.runCBALogicWithNotificationEvents(adjustedCommittedInvoiceIds, createdInvoiceIds, cbaInvoicesInput);
+        } else {
+            cbaWrapper.runCBALogicWithNotificationEvents(adjustedCommittedInvoiceIds, createdInvoiceIds, allInvoiceIds);
+        }
+
+        if (trackingIds != null && !trackingIds.isEmpty()) {
+            final InvoiceTrackingSqlDao trackingIdsSqlDao = entitySqlDaoWrapperFactory.become(InvoiceTrackingSqlDao.class);
+            trackingIdsSqlDao.create(trackingIds, context);
+        }
+
+        if (returnCreatedInvoiceItems) {
+            if (invoiceItemsToCreate.isEmpty()) {
+                return Collections.emptyList();
+            } else {
+                final List<String> inovoiceIds = invoiceItemsToCreate.stream()
+                                                                     .map(input -> input.getId().toString())
+                                                                     .collect(Collectors.toUnmodifiableList());
+                return transInvoiceItemSqlDao.getByIds(inovoiceIds, context);
+            }
+        } else {
+            return null;
+        }
     }
 
     @Override
@@ -807,10 +902,31 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                                                final BigDecimal requestedRefundAmount, final boolean isInvoiceAdjusted,
                                                final Map<UUID, BigDecimal> invoiceItemIdsWithNullAmounts, final String transactionExternalKey,
                                                final InvoicePaymentStatus status, final InternalCallContext context) throws InvoiceApiException {
+        return createRefund(paymentId, paymentAttemptId, requestedRefundAmount, isInvoiceAdjusted, invoiceItemIdsWithNullAmounts, transactionExternalKey, status, false, context);
+    }
+
+    @Override
+    public InvoicePaymentModelDao createRefund(final UUID paymentId, final UUID paymentAttemptId,
+                                               final BigDecimal requestedRefundAmount, final boolean isInvoiceAdjusted,
+                                               final Map<UUID, BigDecimal> invoiceItemIdsWithNullAmounts, final String transactionExternalKey,
+                                               final InvoicePaymentStatus status, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
+        return createRefund(paymentId, paymentAttemptId, requestedRefundAmount, isInvoiceAdjusted, invoiceItemIdsWithNullAmounts, transactionExternalKey, status, immutableMode, null, null, context);
+    }
+
+    @Override
+    public InvoicePaymentModelDao createRefund(final UUID paymentId, final UUID paymentAttemptId,
+                                               final BigDecimal requestedRefundAmount, final boolean isInvoiceAdjusted,
+                                               final Map<UUID, BigDecimal> invoiceItemIdsWithNullAmounts, final String transactionExternalKey,
+                                               final InvoicePaymentStatus status, final boolean immutableMode,
+                                               @Nullable final InvoiceModelDao correctionInvoice, @Nullable final CorrectionDescriptor correctionDescriptor,
+                                               final InternalCallContext context) throws InvoiceApiException {
 
         if (isInvoiceAdjusted && invoiceItemIdsWithNullAmounts.isEmpty()) {
             throw new InvoiceApiException(ErrorCode.INVOICE_ITEMS_ADJUSTMENT_MISSING);
         }
+        Preconditions.checkArgument((correctionInvoice == null) == (correctionDescriptor == null), "correctionInvoice and correctionDescriptor must be both set or both null");
+        Preconditions.checkArgument(correctionInvoice == null || (isInvoiceAdjusted && correctionDescriptor.getCorrectionInvoiceId().equals(correctionInvoice.getId())),
+                                    "A correction invoice is only valid for an adjusted refund, with its own descriptor");
 
         final List<CustomField> invoiceCustomFields = getInvoiceCustomFields(context);
         final List<Tag> invoicesTags = getInvoicesTags(context);
@@ -854,6 +970,10 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
                 // The entry already exists, bail out (no need to send events, or compute cba logic)
                 if (existingRefund.getStatus() == status) {
+                    if (correctionInvoice != null) {
+                        // The caller built a correction (and ran the plugins on it) for a refund already recorded: do not persist it
+                        throw new RefundAlreadyRecordedException(existingRefund);
+                    }
                     return existingRefund;
                 }
 
@@ -890,30 +1010,51 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                 // At this point, we created the refund which made the invoice balance positive and applied any existing
                 // available CBA to that invoice.
                 // We now need to adjust the invoice and/or invoice items if needed and specified.
-                final Set<UUID> initSet = new HashSet<>();
-                if (isInvoiceAdjusted) {
-                    // Invoice item adjustment
-                    for (final Entry<UUID, BigDecimal> entry : invoiceItemIdsWithAmounts.entrySet()) {
-                        final BigDecimal adjAmount = entry.getValue();
-                        final InvoiceItemModelDao item = invoiceDaoHelper.createAdjustmentItem(entitySqlDaoWrapperFactory, invoice.getId(), entry.getKey(), adjAmount,
-                                                                                               invoice.getCurrency(), context.getCreatedDate().toLocalDate(),
-                                                                                               context);
+                if (correctionInvoice != null) {
+                    // The adjustments go on the correction invoice: the original is not written to, only its balance changes through the refund (settlement)
+                    Preconditions.checkState(correctionDescriptor.getOriginalInvoiceIds().equals(List.of(invoice.getId())),
+                                             "Correction " + correctionDescriptor + " does not correct the refunded invoice " + invoice.getId());
+                    assertCorrectionAdjustsItems(correctionInvoice, invoiceItemIdsWithAmounts.keySet());
+                    createInvoicesFromTransaction(entitySqlDaoWrapperFactory, List.of(correctionInvoice), null, Collections.emptySet(), null, null, false,
+                                                  immutableMode, correctionDescriptor, invoiceCustomFields, invoicesTags, context);
+                } else {
+                    final Set<UUID> initSet = new HashSet<>();
+                    if (isInvoiceAdjusted) {
+                        ImmutabilityGuard.assertWritable(invoice, WriteKind.ADD_ITEM, immutableMode);
+                        // Invoice item adjustment
+                        for (final Entry<UUID, BigDecimal> entry : invoiceItemIdsWithAmounts.entrySet()) {
+                            final BigDecimal adjAmount = entry.getValue();
+                            final InvoiceItemModelDao item = invoiceDaoHelper.createAdjustmentItem(entitySqlDaoWrapperFactory, invoice.getId(), entry.getKey(), adjAmount,
+                                                                                                   invoice.getCurrency(), context.getCreatedDate().toLocalDate(),
+                                                                                                   context);
 
-                        createInvoiceItemFromTransaction(transInvoiceItemDao, item, context);
-                        invoice.addInvoiceItem(item);
+                            createInvoiceItemFromTransaction(transInvoiceItemDao, item, context);
+                            invoice.addInvoiceItem(item);
+                        }
+                        initSet.add(invoice.getId());
                     }
-                    initSet.add(invoice.getId());
+
+                    // The invoice object has been kept up-to-date, we can pass it to CBA complexity
+                    final CBALogicWrapper cbaWrapper = new CBALogicWrapper(invoice.getAccountId(), invoiceCustomFields, invoicesTags, context, entitySqlDaoWrapperFactory);
+                    cbaWrapper.runCBALogicWithNotificationEvents(initSet, Collections.emptySet(), List.of(invoice));
                 }
-
-                // The invoice object has been kept up-to-date, we can pass it to CBA complexity
-                final CBALogicWrapper cbaWrapper = new CBALogicWrapper(invoice.getAccountId(), invoiceCustomFields, invoicesTags, context, entitySqlDaoWrapperFactory);
-                cbaWrapper.runCBALogicWithNotificationEvents(initSet, Collections.emptySet(), List.of(invoice));
-
             }
             final UUID accountId = transactional.getAccountIdFromInvoicePaymentId(result.getId().toString(), context);
             notifyBusOfInvoicePayment(entitySqlDaoWrapperFactory, result, accountId, paymentAttemptId, context.getUserToken(), context);
             return result;
         });
+    }
+
+    // The correction was built (and handed to plugins) before this transaction. The amounts were re-validated above by computeItemAdjustments
+    // (the caller passes the built amounts); plugins may still edit ITEM_ADJ amounts, as on the user API path, so only the linkage is checked here.
+    private static void assertCorrectionAdjustsItems(final InvoiceModelDao correctionInvoice, final Set<UUID> adjustedItemIds) {
+        final Set<UUID> linkedItemIds = correctionInvoice.getInvoiceItems()
+                                                         .stream()
+                                                         .filter(item -> item.getType() == InvoiceItemType.ITEM_ADJ)
+                                                         .map(InvoiceItemModelDao::getLinkedItemId)
+                                                         .collect(Collectors.toSet());
+        Preconditions.checkState(linkedItemIds.containsAll(adjustedItemIds),
+                                 "Correction " + correctionInvoice.getId() + " does not adjust all the refunded items " + adjustedItemIds);
     }
 
     @Override
@@ -1171,6 +1312,11 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
     @Override
     public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final InternalCallContext context) throws InvoiceApiException {
+        deleteCBA(accountId, invoiceId, invoiceItemId, false, context);
+    }
+
+    @Override
+    public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
         final List<CustomField> invoiceCustomFields = getInvoiceCustomFields(context);
         final List<Tag> invoicesTags = getInvoicesTags(context);
         final Set<UUID> invoiceIds = new HashSet<>();
@@ -1208,6 +1354,9 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
                 // In case this is a credit invoice (pure credit, or mixed), we allow to 'delete' credit generation
                 if (creditItem != null) { /* Credit Invoice */
+                    // Rewrites the CREDIT_ADJ item (commercial content): must be refused before anything is reclaimed or written
+                    ImmutabilityGuard.assertWritable(invoice, WriteKind.DELETE_CBA, immutableMode);
+
                     final BigDecimal accountCBA = cbaDao.getAccountCBAFromTransaction(entitySqlDaoWrapperFactory, context);
                     // If we don't have enough credit left on the account, we reclaim what is necessary
                     if (accountCBA.compareTo(cbaItem.getAmount()) < 0) {
@@ -1277,9 +1426,16 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
     private void notifyBusOfInvoiceAdjustment(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                                               final UUID invoiceId, final UUID accountId,
                                               final UUID userToken, final InternalCallContext context) {
+        notifyBusOfInvoiceAdjustment(entitySqlDaoWrapperFactory, invoiceId, accountId, null, userToken, context);
+    }
+
+    private void notifyBusOfInvoiceAdjustment(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
+                                              final UUID invoiceId, final UUID accountId, @Nullable final UUID correctionInvoiceId,
+                                              final UUID userToken, final InternalCallContext context) {
         try {
             eventBus.postFromTransaction(new DefaultInvoiceAdjustmentEvent(invoiceId,
                                                                            accountId,
+                                                                           correctionInvoiceId,
                                                                            context.getAccountRecordId(),
                                                                            context.getTenantRecordId(),
                                                                            userToken),
@@ -1371,6 +1527,11 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
     @Override
     public void changeInvoiceStatus(final UUID invoiceId, final InvoiceStatus newStatus, final InternalCallContext context) throws InvoiceApiException {
+        changeInvoiceStatus(invoiceId, newStatus, false, context);
+    }
+
+    @Override
+    public void changeInvoiceStatus(final UUID invoiceId, final InvoiceStatus newStatus, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
         final List<CustomField> invoiceCustomFields = getInvoiceCustomFields(context);
         final List<Tag> invoicesTags = getInvoicesTags(context);
 
@@ -1386,6 +1547,10 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
             if (invoice.getStatus().equals(newStatus) || invoice.getStatus().equals(InvoiceStatus.VOID)) {
                 throw new InvoiceApiException(ErrorCode.INVOICE_INVALID_STATUS, newStatus, invoiceId, invoice.getStatus());
+            }
+
+            if (InvoiceStatus.VOID.equals(newStatus)) {
+                ImmutabilityGuard.assertWritable(invoice, WriteKind.VOID, immutableMode);
             }
 
             transactional.updateStatusAndTargetDate(invoiceId.toString(), newStatus.toString(), invoice.getTargetDate(), context);
@@ -1417,6 +1582,29 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
     }
 
     private void notifyBusOfInvoiceCreation(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory, final InvoiceModelDao invoice, final InternalCallContext context) {
+        notifyBusOfInvoiceCreation(entitySqlDaoWrapperFactory, invoice, null, context);
+    }
+
+    private void notifyBusOfInvoiceCorrection(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
+                                              final CorrectionDescriptor correctionDescriptor,
+                                              final UUID accountId,
+                                              final InternalCallContext context) {
+        try {
+            final DefaultInvoiceCorrectionEvent event = new DefaultInvoiceCorrectionEvent(correctionDescriptor.getCorrectionInvoiceId(),
+                                                                                          correctionDescriptor.getOriginalInvoiceIds(),
+                                                                                          accountId,
+                                                                                          correctionDescriptor.isImmutableMode(),
+                                                                                          context.getAccountRecordId(),
+                                                                                          context.getTenantRecordId(),
+                                                                                          context.getUserToken());
+            eventBus.postFromTransaction(event, entitySqlDaoWrapperFactory.getHandle().getConnection());
+        } catch (final EventBusException e) {
+            // A correction without its event must not be persisted: let the transaction roll back
+            throw new IllegalStateException("Failed to post invoice correction event for invoice " + correctionDescriptor.getCorrectionInvoiceId(), e);
+        }
+    }
+
+    private void notifyBusOfInvoiceCreation(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory, final InvoiceModelDao invoice, @Nullable final Boolean correction, final InternalCallContext context) {
         try {
             // This is called for a new COMMITTED invoice (which cannot be writtenOff as it does not exist yet, so rawBalance == balance)
             final BigDecimal rawBalance = InvoiceModelDaoHelper.getRawBalanceForRegularInvoice(invoice);
@@ -1424,6 +1612,7 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                                                                                       invoice.getAccountId(),
                                                                                       rawBalance,
                                                                                       invoice.getCurrency(),
+                                                                                      correction,
                                                                                       context.getAccountRecordId(),
                                                                                       context.getTenantRecordId(),
                                                                                       context.getUserToken());
@@ -1480,6 +1669,11 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
     @Override
     public void updateInvoiceItemAmount(final UUID invoiceItemId, final BigDecimal amount, final InternalCallContext context) throws InvoiceApiException {
+        updateInvoiceItemAmount(invoiceItemId, amount, false, context);
+    }
+
+    @Override
+    public void updateInvoiceItemAmount(final UUID invoiceItemId, final BigDecimal amount, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
         transactionalSqlDao.execute(false, InvoiceApiException.class, entitySqlDaoWrapperFactory -> {
             final InvoiceItemSqlDao transactional = entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class);
 
@@ -1490,8 +1684,31 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                 throw new InvoiceApiException(ErrorCode.INVOICE_ITEM_NOT_FOUND, invoiceItemId);
             }
 
+            if (immutableMode) {
+                final InvoiceModelDao invoice = entitySqlDaoWrapperFactory.become(InvoiceSqlDao.class).getById(invoiceItem.getInvoiceId().toString(), context);
+                ImmutabilityGuard.assertWritable(invoice, WriteKind.UPDATE_ITEM_AMOUNT, immutableMode);
+            }
+
             transactional.updateItemFields(invoiceItemId.toString(), amount, null,null, null,null, context);
             return null;
+        });
+    }
+
+    @Override
+    public boolean updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(final UUID invoiceItemId, final BigDecimal amount, final InvoiceParentChildModelDao invoiceRelation, final InternalCallContext context) throws InvoiceApiException {
+        return transactionalSqlDao.execute(false, InvoiceApiException.class, entitySqlDaoWrapperFactory -> {
+            final InvoiceParentChildrenSqlDao relationSqlDao = entitySqlDaoWrapperFactory.become(InvoiceParentChildrenSqlDao.class);
+            if (!relationSqlDao.getParentChildMappingsByChildInvoiceIds(List.of(invoiceRelation.getChildInvoiceId().toString()), context).isEmpty()) {
+                return false;
+            }
+
+            final InvoiceItemSqlDao itemSqlDao = entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class);
+            if (itemSqlDao.getById(invoiceItemId.toString(), context) == null) {
+                throw new InvoiceApiException(ErrorCode.INVOICE_ITEM_NOT_FOUND, invoiceItemId);
+            }
+            itemSqlDao.updateItemFields(invoiceItemId.toString(), amount, null, null, null, null, context);
+            createAndRefresh(relationSqlDao, invoiceRelation, context);
+            return true;
         });
     }
 
@@ -1638,15 +1855,27 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
         private final List<Tag> invoicesTags;
         private final InternalCallContext context;
         private final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory;
+        // Tags the adjustment events resulting from a correction invoice, null otherwise
+        private final UUID correctionInvoiceId;
 
         public CBALogicWrapper(final UUID accountId,
                                final List<CustomField> invoiceCustomFields,
                                final List<Tag> invoicesTags,
                                final InternalCallContext context,
                                final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory) {
+            this(accountId, invoiceCustomFields, invoicesTags, null, context, entitySqlDaoWrapperFactory);
+        }
+
+        public CBALogicWrapper(final UUID accountId,
+                               final List<CustomField> invoiceCustomFields,
+                               final List<Tag> invoicesTags,
+                               @Nullable final UUID correctionInvoiceId,
+                               final InternalCallContext context,
+                               final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory) {
             this.accountId = accountId;
             this.invoiceCustomFields = invoiceCustomFields;
             this.invoicesTags = invoicesTags;
+            this.correctionInvoiceId = correctionInvoiceId;
             this.context = context;
             this.entitySqlDaoWrapperFactory = entitySqlDaoWrapperFactory;
         }
@@ -1672,7 +1901,7 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
             candidateModifiedInvoiceIds.addAll(resCbaInvoiceIds);
             final Set<UUID> modifiedInvoiceIds = Sets.difference(candidateModifiedInvoiceIds, excludedSet);
             for (UUID id : modifiedInvoiceIds) {
-                notifyBusOfInvoiceAdjustment(entitySqlDaoWrapperFactory, id, accountId, context.getUserToken(), context);
+                notifyBusOfInvoiceAdjustment(entitySqlDaoWrapperFactory, id, accountId, correctionInvoiceId, context.getUserToken(), context);
             }
         }
 

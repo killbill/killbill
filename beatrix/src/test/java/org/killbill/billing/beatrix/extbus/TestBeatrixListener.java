@@ -18,6 +18,7 @@
 package org.killbill.billing.beatrix.extbus;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import org.joda.time.DateTime;
@@ -34,6 +35,7 @@ import org.killbill.billing.events.ControlTagDeletionInternalEvent;
 import org.killbill.billing.events.CustomFieldCreationEvent;
 import org.killbill.billing.events.CustomFieldDeletionEvent;
 import org.killbill.billing.events.InvoiceAdjustmentInternalEvent;
+import org.killbill.billing.events.InvoiceCorrectionInternalEvent;
 import org.killbill.billing.events.InvoiceCreationInternalEvent;
 import org.killbill.billing.events.InvoiceNotificationInternalEvent;
 import org.killbill.billing.events.InvoicePaymentErrorInternalEvent;
@@ -807,6 +809,46 @@ public class TestBeatrixListener {
         assertEquals(invoicePaymentMetadata.getLinkedInvoicePaymentId(), LINKED_INVOICE_PAYMENT_ID);
         assertEquals(invoicePaymentMetadata.getPaymentCookieId(), PAYMENT_COOKIE_ID);
         assertEquals(invoicePaymentMetadata.getProcessedCurrency(), Currency.EUR);
+    }
+
+    // Issue #2332 (IMP-009, AD-062)
+    @Test(groups = "fast")
+    public void testInvoiceAdjustmentTaggedWithCorrectionIsNotPublished() throws Exception {
+        InvoiceAdjustmentInternalEvent event = mock(InvoiceAdjustmentInternalEvent.class);
+        provideCommonBusEventInfo(event);
+        when(event.getBusEventType()).thenReturn(BusInternalEventType.INVOICE_ADJUSTMENT);
+        when(event.getInvoiceId()).thenReturn(OBJECT_ID);
+        when(event.getCorrectionInvoiceId()).thenReturn(UUID.randomUUID());
+
+        beatrixListener.handleAllInternalKillbillEvents(event);
+
+        verify(externalBus, never()).post(any(BusEvent.class));
+    }
+
+    @Test(groups = "fast")
+    public void testInvoiceCorrectionPublishesOneAdjustmentPerDistinctOriginalInvoice() throws Exception {
+        final UUID otherOriginal = UUID.randomUUID();
+        InvoiceCorrectionInternalEvent event = mock(InvoiceCorrectionInternalEvent.class);
+        provideCommonBusEventInfo(event);
+        when(event.getBusEventType()).thenReturn(BusInternalEventType.INVOICE_CORRECTION);
+        when(event.getAccountId()).thenReturn(ACCOUNT_ID);
+        when(event.getOriginalInvoiceIds()).thenReturn(List.of(OBJECT_ID, otherOriginal, OBJECT_ID));
+
+        ArgumentCaptor<BusEvent> eventCaptor = ArgumentCaptor.forClass(BusEvent.class);
+
+        beatrixListener.handleAllInternalKillbillEvents(event);
+
+        verify(externalBus, times(2)).post(eventCaptor.capture());
+
+        final List<BusEvent> posted = eventCaptor.getAllValues();
+        assertEquals(((DefaultBusExternalEvent) posted.get(0)).getObjectId(), OBJECT_ID);
+        assertEquals(((DefaultBusExternalEvent) posted.get(1)).getObjectId(), otherOriginal);
+        for (final BusEvent busEvent : posted) {
+            final DefaultBusExternalEvent postedEvent = (DefaultBusExternalEvent) busEvent;
+            assertEquals(postedEvent.getObjectType(), ObjectType.INVOICE);
+            assertEquals(postedEvent.getEventType(), ExtBusEventType.INVOICE_ADJUSTMENT);
+            assertCommonFieldsWithAccountId(postedEvent);
+        }
     }
 
     private void provideCommonPaymentInfo(PaymentInternalEvent event) {

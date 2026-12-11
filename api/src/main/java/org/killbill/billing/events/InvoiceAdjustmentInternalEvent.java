@@ -22,4 +22,11 @@ import java.util.UUID;
 public interface InvoiceAdjustmentInternalEvent extends InvoiceInternalEvent {
 
     public UUID getInvoiceId();
+
+    /**
+     * @return the correction invoice this adjustment settles, or null for a legacy adjustment
+     */
+    default UUID getCorrectionInvoiceId() {
+        return null;
+    }
 }

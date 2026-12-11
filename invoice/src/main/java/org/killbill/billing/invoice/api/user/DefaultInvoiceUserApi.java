@@ -52,6 +52,7 @@ import org.killbill.billing.invoice.api.DryRunArguments;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceApiHelper;
+import org.killbill.billing.invoice.api.CorrectionInvoiceBuilder;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoicePayment;
@@ -59,9 +60,12 @@ import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.api.InvoiceUserApi;
 import org.killbill.billing.invoice.api.WithAccountLock;
 import org.killbill.billing.invoice.calculator.InvoiceCalculatorUtils;
+import org.killbill.billing.invoice.dao.CorrectionDescriptor;
+import org.killbill.billing.invoice.dao.ImmutabilityGuard;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
+import org.killbill.billing.invoice.dao.WriteKind;
 import org.killbill.billing.invoice.model.CreditAdjInvoiceItem;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.SearchInvoice;
@@ -79,6 +83,7 @@ import org.killbill.billing.util.audit.AuditLogWithHistory;
 import org.killbill.billing.util.callcontext.CallContext;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
 import org.killbill.billing.util.callcontext.TenantContext;
+import org.killbill.billing.util.config.definition.InvoiceConfig;
 import org.killbill.billing.util.entity.Pagination;
 import org.killbill.billing.util.entity.dao.DefaultPaginationHelper.SourcePaginationBuilder;
 import org.killbill.billing.util.optimizer.BusOptimizer;
@@ -99,10 +104,12 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     private static final String INVOICE_OPERATION = "INVOICE_OPERATION";
 
     private final InvoiceDao dao;
+    private final InvoiceConfig invoiceConfig;
     private final InvoiceDispatcher dispatcher;
     private final AccountInternalApi accountUserApi;
     private final TagInternalApi tagApi;
     private final InvoiceApiHelper invoiceApiHelper;
+    private final CorrectionInvoiceBuilder correctionInvoiceBuilder;
     private final HtmlInvoiceGenerator generator;
     private final InternalCallContextFactory internalCallContextFactory;
     private final BusOptimizer eventBus;
@@ -111,19 +118,23 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
 
     @Inject
     public DefaultInvoiceUserApi(final InvoiceDao dao,
+                                 final InvoiceConfig invoiceConfig,
                                  final InvoiceDispatcher dispatcher,
                                  final AccountInternalApi accountUserApi,
                                  final BusOptimizer eventBus,
                                  final TagInternalApi tagApi,
                                  final InvoiceApiHelper invoiceApiHelper,
+                                 final CorrectionInvoiceBuilder correctionInvoiceBuilder,
                                  final HtmlInvoiceGenerator generator,
                                  final CatalogInternalApi catalogInternalApi,
                                  final InternalCallContextFactory internalCallContextFactory) {
         this.dao = dao;
+        this.invoiceConfig = invoiceConfig;
         this.dispatcher = dispatcher;
         this.accountUserApi = accountUserApi;
         this.tagApi = tagApi;
         this.invoiceApiHelper = invoiceApiHelper;
+        this.correctionInvoiceBuilder = correctionInvoiceBuilder;
         this.generator = generator;
         this.catalogInternalApi = catalogInternalApi;
         this.internalCallContextFactory = internalCallContextFactory;
@@ -421,7 +432,18 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
             throw new InvoiceApiException(ErrorCode.INVOICE_ITEM_ADJUSTMENT_AMOUNT_SHOULD_BE_POSITIVE, amount);
         }
 
+        final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, context);
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContext);
+
         final WithAccountLock withAccountLock = new WithAccountLock() {
+            private CorrectionDescriptor correctionDescriptor;
+
+            @Override
+            public CorrectionDescriptor getCorrectionDescriptor() {
+                return correctionDescriptor;
+            }
+
             @Override
             public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
 
@@ -435,6 +457,25 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                     throw new InvoiceApiException(ErrorCode.CURRENCY_INVALID, currency, invoice.getCurrency());
                 }
 
+                if (immutableMode && InvoiceStatus.COMMITTED == invoice.getStatus()) {
+                    // The COMMITTED invoice is left untouched: the adjustment goes on a new COMMITTED correction invoice
+                    final CorrectionInvoiceBuilder.CorrectionInvoice correction = correctionInvoiceBuilder.build(invoice,
+                                                                                                                 invoiceItemId,
+                                                                                                                 amount,
+                                                                                                                 currency,
+                                                                                                                 effectiveDate,
+                                                                                                                 description,
+                                                                                                                 itemDetails,
+                                                                                                                 immutableMode,
+                                                                                                                 internalCallContext);
+                    if (correction == null) {
+                        // Nothing to adjust
+                        return List.<DefaultInvoice>of();
+                    }
+                    correctionDescriptor = correction.getDescriptor();
+                    return List.<DefaultInvoice>of(correction.getInvoice());
+                }
+
                 final InvoiceItem adjustmentItem = invoiceApiHelper.createAdjustmentItem(invoice,
                                                                                          invoiceItemId,
                                                                                          amount,
@@ -442,7 +483,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                                                                                          effectiveDate,
                                                                                          description,
                                                                                          itemDetails,
-                                                                                         internalCallContextFactory.createInternalCallContext(accountId, context));
+                                                                                         internalCallContext);
                 if (adjustmentItem != null) {
                     invoice.addInvoiceItem(adjustmentItem);
                 }
@@ -457,7 +498,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
             originalProperties.forEach(properties::add);
         }
 
-        final Collection<InvoiceItem> dispatchedInvoiceItems = invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, properties, true, context);
+        final Collection<InvoiceItem> dispatchedInvoiceItems = invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, properties, true, immutableMode, context);
 
         final Collection<InvoiceItem> adjustmentInvoiceItems = dispatchedInvoiceItems.stream()
                 .filter(invoiceItem -> InvoiceItemType.ITEM_ADJ.equals(invoiceItem.getInvoiceItemType()))
@@ -470,7 +511,10 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
 
     @Override
     public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final CallContext context) throws InvoiceApiException {
-        dao.deleteCBA(accountId, invoiceId, invoiceItemId, internalCallContextFactory.createInternalCallContext(accountId, context));
+        final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, context);
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContext);
+        dao.deleteCBA(accountId, invoiceId, invoiceItemId, immutableMode, internalCallContext);
     }
 
     @Override
@@ -774,11 +818,16 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     public void voidInvoice(final UUID invoiceId, final CallContext context) throws InvoiceApiException {
 
         final UUID accountId = getInvoiceInternal(invoiceId, context).getAccountId();
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContextFactory.createInternalTenantContext(invoiceId, ObjectType.INVOICE, context));
         final WithAccountLock withAccountLock = new WithAccountLock() {
             @Override
             public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
                 final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(invoiceId, ObjectType.INVOICE, context);
                 final InvoiceModelDao rawInvoice = dao.getById(invoiceId, true, internalCallContext);
+                // Immutable COMMITTED restriction first, so that 4034 takes precedence over the business-specific void restrictions
+                // (the DAO guard in changeInvoiceStatus remains as defensive enforcement)
+                ImmutabilityGuard.assertWritable(rawInvoice, WriteKind.VOID, immutableMode);
                 if (rawInvoice.getStatus() == InvoiceStatus.COMMITTED) {
                     checkInvoiceNotRepaired(rawInvoice);
                     checkInvoiceDoesContainUsedGeneratedCredit(accountId, rawInvoice, context);
@@ -787,7 +836,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                 final Invoice currentInvoice = new DefaultInvoice(rawInvoice, getCatalogSafelyForPrettyNames(internalCallContext));
                 checkInvoiceNotPaid(currentInvoice);
 
-                dao.changeInvoiceStatus(invoiceId, InvoiceStatus.VOID, internalCallContext);
+                dao.changeInvoiceStatus(invoiceId, InvoiceStatus.VOID, immutableMode, internalCallContext);
 
                 final DefaultInvoice invoice = getInvoiceInternal(invoiceId, context);
                 return List.of(invoice);

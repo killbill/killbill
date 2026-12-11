@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -96,6 +97,11 @@ public final class InvoicePaymentControlPluginApi implements PaymentControlPlugi
     private static final String PROP_IPCD_REFUND_IDS_WITH_AMOUNT_KEY = "IPCD_REFUND_IDS_AMOUNTS";
     private static final String PROP_IPCD_REFUND_WITH_ADJUSTMENTS = "IPCD_REFUND_WITH_ADJUSTMENTS";
     private static final String PROP_IPCD_PAYMENT_ID = "IPCD_PAYMENT_ID";
+    // AD-019 / IMP-012: committed-invoice immutable mode captured at priorCall and replayed at onSuccessCall.
+    // Absent (e.g. janitor completion of an attempt stuck in INIT, or a later control plugin dropping it) means "not captured":
+    // the invoice module then applies legacy behavior, which is NOT an immutable-mode recovery.
+    @VisibleForTesting
+    static final String PROP_IPCD_IMMUTABLE_COMMITTED_INVOICES = "IPCD_IMMUTABLE_COMMITTED_INVOICES";
 
     private final PaymentConfig paymentConfig;
     private final InvoiceInternalApi invoiceApi;
@@ -203,7 +209,7 @@ public final class InvoicePaymentControlPluginApi implements PaymentControlPlugi
                     final Map<UUID, BigDecimal> idWithAmount = extractIdsWithAmountFromProperties(pluginProperties);
                     final PluginProperty prop = getPluginProperty(pluginProperties, PROP_IPCD_REFUND_WITH_ADJUSTMENTS);
                     final boolean isAdjusted = prop != null && prop.getValue() != null ? Boolean.valueOf(prop.getValue().toString()) : false;
-                    invoiceApi.recordRefund(paymentControlContext.getPaymentId(), paymentControlContext.getAttemptPaymentId(), paymentControlContext.getAmount(), isAdjusted, idWithAmount, paymentControlContext.getTransactionExternalKey(), status, internalContext);
+                    invoiceApi.recordRefund(paymentControlContext.getPaymentId(), paymentControlContext.getAttemptPaymentId(), paymentControlContext.getAmount(), isAdjusted, idWithAmount, paymentControlContext.getTransactionExternalKey(), status, getCapturedImmutableMode(pluginProperties), internalContext);
                     break;
 
                 case CHARGEBACK:
@@ -246,6 +252,7 @@ public final class InvoicePaymentControlPluginApi implements PaymentControlPlugi
                                             idWithAmountMap,
                                             paymentControlContext.getTransactionExternalKey(),
                                             status,
+                                            getCapturedImmutableMode(pluginProperties),
                                             internalContext);
                     break;
 
@@ -474,12 +481,33 @@ public final class InvoicePaymentControlPluginApi implements PaymentControlPlugi
             }
         }
 
-        return new DefaultPriorPaymentControlResult(isAborted, amountToBeRefunded);
+        return new DefaultPriorPaymentControlResult(isAborted, amountToBeRefunded, null, null, null, withCapturedImmutableMode(pluginProperties, internalContext));
     }
 
     private PriorPaymentControlResult getPluginCreditResult(final PaymentControlContext paymentControlPluginContext, final Iterable<PluginProperty> pluginProperties, final InternalCallContext internalContext) throws PaymentControlApiException {
         // TODO implement
-        return new DefaultPriorPaymentControlResult(false, paymentControlPluginContext.getAmount());
+        return new DefaultPriorPaymentControlResult(false, paymentControlPluginContext.getAmount(), null, null, null, withCapturedImmutableMode(pluginProperties, internalContext));
+    }
+
+    private Iterable<PluginProperty> withCapturedImmutableMode(final Iterable<PluginProperty> pluginProperties, final InternalCallContext internalContext) {
+        // Adjusted properties replace the input ones (ControlPluginRunner), so keep the originals; a caller-supplied value is never trusted
+        final List<PluginProperty> result = Iterables.toStream(pluginProperties)
+                                                     .filter(input -> !PROP_IPCD_IMMUTABLE_COMMITTED_INVOICES.equals(input.getKey()))
+                                                     .collect(Collectors.toCollection(LinkedList::new));
+        result.add(new PluginProperty(PROP_IPCD_IMMUTABLE_COMMITTED_INVOICES, String.valueOf(invoiceApi.isCommittedInvoiceImmutable(internalContext)), false));
+        return result;
+    }
+
+    @VisibleForTesting
+    @Nullable
+    static Boolean getCapturedImmutableMode(final Iterable<PluginProperty> pluginProperties) {
+        final PluginProperty prop = Iterables.toStream(pluginProperties)
+                                             .filter(input -> PROP_IPCD_IMMUTABLE_COMMITTED_INVOICES.equals(input.getKey()))
+                                             .findFirst().orElse(null);
+        if (prop == null || prop.getValue() == null) {
+            return null;
+        }
+        return Boolean.valueOf(prop.getValue().toString());
     }
 
     private Map<UUID, BigDecimal> extractIdsWithAmountFromProperties(final Iterable<PluginProperty> properties) {

@@ -53,6 +53,33 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
                                              final boolean returnCreatedInvoiceItems,
                                              final InternalCallContext context);
 
+    /**
+     * Same as the variant without the mode, with the captured immutable mode. In immutable mode, adding an item to, or changing
+     * the amount of an item of, an invoice that is already COMMITTED on disk is refused. Invoices being created or still in DRAFT
+     * (including DRAFT invoices being committed by this call) are not affected.
+     */
+    List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
+                                             @Nullable final BillingEventSet billingEvents,
+                                             final Set<InvoiceTrackingModelDao> trackingIds,
+                                             final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                             @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                             final boolean returnCreatedInvoiceItems,
+                                             final boolean immutableMode,
+                                             final InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Same as the variant with the mode, using the mode captured by the descriptor. The correction invoice identified by the descriptor
+     * must be created by this call; the correction event is persisted in the same transaction (the creation event of that invoice is tagged).
+     */
+    List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
+                                             @Nullable final BillingEventSet billingEvents,
+                                             final Set<InvoiceTrackingModelDao> trackingIds,
+                                             final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                             @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                             final boolean returnCreatedInvoiceItems,
+                                             final CorrectionDescriptor correctionDescriptor,
+                                             final InternalCallContext context) throws InvoiceApiException;
+
     void setFutureAccountNotificationsForEmptyInvoice(final UUID accountId, final FutureAccountNotifications callbackDateTimePerSubscriptions,
                                                       final InternalCallContext context);
 
@@ -119,6 +146,21 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
     InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
                                         String transactionExternalKey, InvoicePaymentStatus status, InternalCallContext context) throws InvoiceApiException;
 
+    /**
+     * Same as {@link #createRefund(UUID, UUID, BigDecimal, boolean, Map, String, InvoicePaymentStatus, InternalCallContext)}, with the captured immutable mode.
+     * In immutable mode, an invoice adjustment on a COMMITTED invoice is refused (the whole transaction is rolled back).
+     */
+    InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
+                                        String transactionExternalKey, InvoicePaymentStatus status, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Same as above; when a correction invoice is supplied (adjusted refund only), the item adjustments are persisted on it, with its correction event,
+     * in the same transaction as the refund, instead of being added to the refunded invoice. The refunded invoice is not written to.
+     */
+    InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
+                                        String transactionExternalKey, InvoicePaymentStatus status, boolean immutableMode,
+                                        @Nullable InvoiceModelDao correctionInvoice, @Nullable CorrectionDescriptor correctionDescriptor, InternalCallContext context) throws InvoiceApiException;
+
     BigDecimal getRemainingAmountPaid(UUID invoicePaymentId, InternalTenantContext context);
 
     UUID getAccountIdFromInvoicePaymentId(UUID invoicePaymentId, InternalTenantContext context) throws InvoiceApiException;
@@ -156,6 +198,12 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      */
     void deleteCBA(UUID accountId, UUID invoiceId, UUID invoiceItemId, InternalCallContext context) throws InvoiceApiException;
 
+    /**
+     * Same as {@link #deleteCBA(UUID, UUID, UUID, InternalCallContext)}, with the captured immutable mode. In immutable mode, deleting
+     * generated credit (which rewrites the CREDIT_ADJ item of the COMMITTED invoice) is refused; deleting consumed credit (settlement) is not.
+     */
+    void deleteCBA(UUID accountId, UUID invoiceId, UUID invoiceItemId, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
+
     void notifyOfPaymentInit(InvoicePaymentModelDao invoicePayment, UUID paymentAttemptId, InternalCallContext context);
 
     void notifyOfPaymentCompletion(InvoicePaymentModelDao invoicePayment, UUID paymentAttemptId, InternalCallContext context);
@@ -175,6 +223,12 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      * @throws InvoiceApiException if any unexpected error occurs
      */
     void changeInvoiceStatus(UUID invoiceId, InvoiceStatus newState, InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Same as {@link #changeInvoiceStatus(UUID, InvoiceStatus, InternalCallContext)}, with the captured immutable mode.
+     * In immutable mode, voiding a COMMITTED invoice is refused.
+     */
+    void changeInvoiceStatus(UUID invoiceId, InvoiceStatus newState, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
 
     /**
      * Save parent/child invoice relationship
@@ -214,6 +268,20 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      * @throws InvoiceApiException if any unexpected error occurs
      */
     void updateInvoiceItemAmount(UUID invoiceItemId, BigDecimal amount, InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Same as {@link #updateInvoiceItemAmount(UUID, BigDecimal, InternalCallContext)}, with the captured immutable mode.
+     * In immutable mode, the update is refused if the item belongs to a COMMITTED invoice.
+     */
+    void updateInvoiceItemAmount(UUID invoiceItemId, BigDecimal amount, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
+
+    /**
+     * Issue #2332 (P1): folds a child invoice amount into an existing parent summary item and records the parent/child relation, in a single transaction.
+     * Nothing is written if the child invoice already has a relation (redelivery), which prevents double counting and duplicate relations.
+     *
+     * @return true if the amount was folded and the relation created, false if the child invoice was already related to a parent invoice
+     */
+    boolean updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(UUID invoiceItemId, BigDecimal amount, InvoiceParentChildModelDao invoiceRelation, InternalCallContext context) throws InvoiceApiException;
 
     /**
      * Move a given child credit to the parent level

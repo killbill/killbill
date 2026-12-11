@@ -39,6 +39,7 @@ import org.killbill.billing.catalog.api.Currency;
 import org.killbill.billing.invoice.InvoicePluginDispatcher;
 import org.killbill.billing.invoice.InvoicePluginDispatcher.AdditionalInvoiceItemsResult;
 import org.killbill.billing.invoice.InvoicePluginDispatcher.PriorCallResult;
+import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.dao.ExistingInvoiceMetadata;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
@@ -82,6 +83,54 @@ public class InvoiceApiHelper {
                                                                     final LinkedList<PluginProperty> inputProperties,
                                                                     final boolean insertItems,
                                                                     final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
+        return dispatchToInvoicePluginsAndInsertItems(accountId, isDryRun, withAccountLock, inputProperties, insertItems, false, contextMaybeWithoutAccountId);
+    }
+
+    /**
+     * Persists, under the account lock, the invoices returned by the plugin dispatch.
+     */
+    @FunctionalInterface
+    public interface InvoicesPersister {
+
+        List<InvoiceItemModelDao> persist(List<InvoiceModelDao> invoiceModelDaos,
+                                          ExistingInvoiceMetadata existingInvoiceMetadata,
+                                          @Nullable CorrectionDescriptor correctionDescriptor,
+                                          InternalCallContext context) throws InvoiceApiException;
+    }
+
+    /**
+     * Same as above, with the immutable mode captured by the caller, handed to the plugin guard and to the DAO guard.
+     */
+    public List<InvoiceItem> dispatchToInvoicePluginsAndInsertItems(final UUID accountId,
+                                                                    final boolean isDryRun,
+                                                                    final WithAccountLock withAccountLock,
+                                                                    final LinkedList<PluginProperty> inputProperties,
+                                                                    final boolean insertItems,
+                                                                    final boolean immutableMode,
+                                                                    final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
+        final InvoicesPersister defaultPersister = (invoiceModelDaos, existingInvoiceMetadata, correctionDescriptor, internalCallContext) -> {
+            if (correctionDescriptor != null && !invoiceModelDaos.isEmpty()) {
+                return dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, correctionDescriptor, internalCallContext);
+            } else if (immutableMode) {
+                return dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, true, internalCallContext);
+            } else {
+                return dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
+            }
+        };
+        return dispatchToInvoicePluginsAndInsertItems(accountId, isDryRun, withAccountLock, inputProperties, insertItems, immutableMode, defaultPersister, contextMaybeWithoutAccountId);
+    }
+
+    /**
+     * Same as above, with the persistence of the dispatched invoices delegated to the caller (e.g. to persist them in the same transaction as a refund).
+     */
+    public List<InvoiceItem> dispatchToInvoicePluginsAndInsertItems(final UUID accountId,
+                                                                    final boolean isDryRun,
+                                                                    final WithAccountLock withAccountLock,
+                                                                    final LinkedList<PluginProperty> inputProperties,
+                                                                    final boolean insertItems,
+                                                                    final boolean immutableMode,
+                                                                    final InvoicesPersister invoicesPersister,
+                                                                    final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
         // Invoked by User API call
         final LocalDate targetDate = null;
         final List<Invoice> existingInvoices = null;
@@ -113,7 +162,7 @@ public class InvoiceApiHelper {
                 for (final DefaultInvoice invoiceForPlugin : invoicesForPlugins) {
 
                     // Call plugin(s)
-                    final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoiceForPlugin, isDryRun, context, pluginProperties, targetDate, existingInvoices, isRescheduled, internalCallContext);
+                    final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoiceForPlugin, isDryRun, context, pluginProperties, targetDate, existingInvoices, isRescheduled, immutableMode, internalCallContext);
                     // Could be a bit weird for a plugin to keep updating properties for each invoice
                     pluginProperties = itemsResult.getPluginProperties();
 
@@ -149,7 +198,7 @@ public class InvoiceApiHelper {
 
                 final ExistingInvoiceMetadata existingInvoiceMetadata = new ExistingInvoiceMetadata(invoices);
 
-                final List<InvoiceItemModelDao> createdInvoiceItems = dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
+                final List<InvoiceItemModelDao> createdInvoiceItems = invoicesPersister.persist(invoiceModelDaos, existingInvoiceMetadata, withAccountLock.getCorrectionDescriptor(), internalCallContext);
                 success = true;
 
                 return fromInvoiceItemModelDao(createdInvoiceItems);
@@ -193,6 +242,22 @@ public class InvoiceApiHelper {
                                             final String description,
                                             @Nullable final String itemDetails,
                                             final InternalCallContext context) throws InvoiceApiException {
+        return createAdjustmentItem(invoiceToBeAdjusted, invoiceToBeAdjusted.getId(), invoiceItemId, positiveAdjAmount, currency, effectiveDate, description, itemDetails, context);
+    }
+
+    /**
+     * Same as above, but the adjustment is created on targetInvoiceId (e.g. a correction invoice), while the item and the
+     * maximum adjustable amount are validated against invoiceToBeAdjusted.
+     */
+    public InvoiceItem createAdjustmentItem(final Invoice invoiceToBeAdjusted,
+                                            final UUID targetInvoiceId,
+                                            final UUID invoiceItemId,
+                                            @Nullable final BigDecimal positiveAdjAmount,
+                                            @Nullable final Currency currency,
+                                            final LocalDate effectiveDate,
+                                            final String description,
+                                            @Nullable final String itemDetails,
+                                            final InternalCallContext context) throws InvoiceApiException {
 
         final InvoiceItem invoiceItemToBeAdjusted = invoiceToBeAdjusted.getInvoiceItems().stream()
                 .filter(input -> input.getId().equals(invoiceItemId))
@@ -222,7 +287,7 @@ public class InvoiceApiHelper {
 
         return new InvoiceItemCatalogBase(UUIDs.randomUUID(),
                                           context.getCreatedDate(),
-                                          invoiceItemToBeAdjusted.getInvoiceId(),
+                                          targetInvoiceId,
                                           invoiceItemToBeAdjusted.getAccountId(),
                                           null,
                                           null,

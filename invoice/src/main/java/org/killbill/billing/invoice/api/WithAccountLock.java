@@ -17,9 +17,17 @@
 
 package org.killbill.billing.invoice.api;
 
+import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 
 public interface WithAccountLock {
 
     public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException;
+
+    /**
+     * Set by prepareInvoices() when the prepared invoice is a correction invoice, to be persisted with its correction event.
+     */
+    default CorrectionDescriptor getCorrectionDescriptor() {
+        return null;
+    }
 }

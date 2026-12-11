@@ -215,6 +215,19 @@ public class InvoiceDaoHelper {
     public InvoiceItemModelDao createAdjustmentItem(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory, final UUID invoiceId, final UUID invoiceItemId,
                                                     final BigDecimal positiveAdjAmount, final Currency currency,
                                                     final LocalDate effectiveDate, final InternalCallContext context) throws InvoiceApiException {
+        return createAdjustmentItem(entitySqlDaoWrapperFactory, invoiceId, invoiceId, invoiceItemId, positiveAdjAmount, currency, effectiveDate, context);
+    }
+
+    /**
+     * Create an adjustment for a given invoice item, to be added to a different invoice than the one the item belongs to.
+     * This just creates the object in memory, it doesn't write it to disk.
+     *
+     * @param originalInvoiceId the invoice the item to adjust must belong to
+     * @param targetInvoiceId   the invoice the adjustment item is created on
+     */
+    public InvoiceItemModelDao createAdjustmentItem(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory, final UUID originalInvoiceId, final UUID targetInvoiceId, final UUID invoiceItemId,
+                                                    final BigDecimal positiveAdjAmount, final Currency currency,
+                                                    final LocalDate effectiveDate, final InternalCallContext context) throws InvoiceApiException {
         // First, retrieve the invoice item in question
         final InvoiceItemSqlDao invoiceItemSqlDao = entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class);
         final InvoiceItemModelDao invoiceItemToBeAdjusted = invoiceItemSqlDao.getById(invoiceItemId.toString(), context);
@@ -223,8 +236,8 @@ public class InvoiceDaoHelper {
         }
 
         // Validate the invoice it belongs to
-        if (!invoiceItemToBeAdjusted.getInvoiceId().equals(invoiceId)) {
-            throw new InvoiceApiException(ErrorCode.INVOICE_INVALID_FOR_INVOICE_ITEM_ADJUSTMENT, invoiceItemId, invoiceId);
+        if (!invoiceItemToBeAdjusted.getInvoiceId().equals(originalInvoiceId)) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_INVALID_FOR_INVOICE_ITEM_ADJUSTMENT, invoiceItemId, originalInvoiceId);
         }
 
         // Retrieve the amount and currency if needed
@@ -234,7 +247,7 @@ public class InvoiceDaoHelper {
 
         // Finally, create the adjustment
         // Note! The amount is negated here!
-        return new InvoiceItemModelDao(context.getCreatedDate(), InvoiceItemType.ITEM_ADJ, invoiceItemToBeAdjusted.getInvoiceId(), invoiceItemToBeAdjusted.getAccountId(),
+        return new InvoiceItemModelDao(context.getCreatedDate(), InvoiceItemType.ITEM_ADJ, targetInvoiceId, invoiceItemToBeAdjusted.getAccountId(),
                                        null, null, null, invoiceItemToBeAdjusted.getProductName(), invoiceItemToBeAdjusted.getPlanName(), invoiceItemToBeAdjusted.getPhaseName(), invoiceItemToBeAdjusted.getUsageName(),
                                         invoiceItemToBeAdjusted.getCatalogEffectiveDate(), effectiveDate, effectiveDate, amountToAdjust.negate(), null, currencyForAdjustment, invoiceItemToBeAdjusted.getId());
     }
