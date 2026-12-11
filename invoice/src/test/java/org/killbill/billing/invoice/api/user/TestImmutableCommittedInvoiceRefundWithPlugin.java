@@ -90,6 +90,27 @@ public class TestImmutableCommittedInvoiceRefundWithPlugin extends ImmutableComm
         }
     }
 
+    // IMP-013 (AD-023): a redelivered refund is neither rebuilt nor handed to the invoice plugins
+    @Test(groups = "slow")
+    public void testDuplicateRefundSkipsPlugins() throws Exception {
+        final Account account = invoiceUtil.createAccount(callContext);
+        final Invoice original = createPaidInvoice(account);
+        final InvoiceItem originalItem = original.getInvoiceItems().get(0);
+
+        final InvoicePluginApi plugin = Mockito.mock(InvoicePluginApi.class);
+        registerPlugin(plugin, List.of());
+        try {
+            for (int i = 0; i < 2; i++) {
+                invoiceInternalApi.recordRefund(getPaymentId(original), UUID.randomUUID(), new BigDecimal("30.00"), true, Map.of(originalItem.getId(), new BigDecimal("30.00")),
+                                                "refund-key", InvoicePaymentStatus.SUCCESS, Boolean.TRUE, internalCallContext);
+            }
+            Mockito.verify(plugin, Mockito.times(1)).getAdditionalInvoiceItems(Mockito.any(Invoice.class), Mockito.anyBoolean(), Mockito.<Iterable<PluginProperty>>any(), Mockito.any(InvoiceContext.class));
+            Assert.assertEquals(getOtherInvoices(account, original).size(), 1);
+        } finally {
+            pluginRegistry.unregisterService(PLUGIN);
+        }
+    }
+
     @Test(groups = "slow")
     public void testPluginFailurePersistsNothing() throws Exception {
         final Account account = invoiceUtil.createAccount(callContext);

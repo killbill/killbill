@@ -91,6 +91,13 @@ public class RefundCorrectionRecorder {
             return recordOnRefundedInvoice(request, false, context);
         }
 
+        // AD-023 advisory pre-check: skip construction and invoice plugins for an already recorded refund (the DAO check stays authoritative)
+        final InvoicePaymentModelDao recordedRefund = findRecordedRefund(request, context);
+        if (recordedRefund != null) {
+            log.info("Refund transactionExternalKey='{}' already recorded with status='{}'", request.getTransactionExternalKey(), recordedRefund.getStatus());
+            return recordedRefund;
+        }
+
         final InvoiceModelDao refundedInvoice = getRefundedInvoice(request, context);
         if (refundedInvoice != null &&
             InvoiceStatus.COMMITTED == refundedInvoice.getStatus() &&
@@ -140,6 +147,7 @@ public class RefundCorrectionRecorder {
         final LocalDate effectiveDate = context.getCreatedDate().toLocalDate();
 
         final Map<UUID, BigDecimal> builtAdjustments = new LinkedHashMap<>();
+        final InvoicePaymentModelDao[] recordedUnderLock = new InvoicePaymentModelDao[1];
         final WithAccountLock withAccountLock = new WithAccountLock() {
             private CorrectionDescriptor correctionDescriptor;
 
@@ -150,6 +158,12 @@ public class RefundCorrectionRecorder {
 
             @Override
             public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
+                // Same pre-check under the account lock: a concurrent duplicate recorded since the first check is neither built nor handed to plugins
+                recordedUnderLock[0] = findRecordedRefund(request, context);
+                if (recordedUnderLock[0] != null) {
+                    return List.of();
+                }
+
                 final DefaultInvoice refundedInvoice = new DefaultInvoice(dao.getById(refundedInvoiceId, context));
                 Preconditions.checkState(InvoiceStatus.COMMITTED == refundedInvoice.getStatus(), "Refunded invoice " + refundedInvoiceId + " is no longer COMMITTED");
 
@@ -175,6 +189,11 @@ public class RefundCorrectionRecorder {
 
         final InvoicePaymentModelDao[] refund = new InvoicePaymentModelDao[1];
         final InvoiceApiHelper.InvoicesPersister persister = (invoiceModelDaos, existingInvoiceMetadata, correctionDescriptor, internalCallContext) -> {
+            if (recordedUnderLock[0] != null) {
+                Preconditions.checkState(invoiceModelDaos.isEmpty(), "Unexpected invoices for an already recorded refund: " + invoiceModelDaos);
+                refund[0] = recordedUnderLock[0];
+                return Collections.<InvoiceItemModelDao>emptyList();
+            }
             final InvoiceModelDao correctionInvoice;
             if (correctionDescriptor == null) {
                 Preconditions.checkState(invoiceModelDaos.isEmpty(), "Unexpected invoices without a correction: " + invoiceModelDaos);
@@ -199,6 +218,28 @@ public class RefundCorrectionRecorder {
             return e.getExistingRefund();
         }
         return refund[0];
+    }
+
+    /**
+     * Advisory idempotency check (AD-023), by transaction external key (the payment cookie id, as the DAO check).
+     *
+     * @return the recorded refund if it already has the requested status, null if the refund must be recorded (no row yet, or a status
+     * transition such as INIT to SUCCESS: a row alone is not evidence that the correction was persisted)
+     * @throws IllegalStateException if the recorded refund conflicts with the request (other payment or amount), as the DAO check
+     */
+    @Nullable
+    private InvoicePaymentModelDao findRecordedRefund(final RefundCorrectionRequest request, final InternalCallContext context) {
+        final InvoicePaymentModelDao existing = dao.getInvoicePaymentByCookieId(request.getTransactionExternalKey(), context);
+        if (existing == null) {
+            return null;
+        }
+        Preconditions.checkState(existing.getPaymentId().compareTo(request.getPaymentId()) == 0,
+                                 "Found refund for transactionExternalKey=" + request.getTransactionExternalKey() + ", paymentId=" + existing.getPaymentId() +
+                                 " and does not match input paymentId=" + request.getPaymentId());
+        Preconditions.checkState(existing.getAmount().compareTo(request.getAmount().negate()) == 0,
+                                 "Found refund for transactionExternalKey=" + request.getTransactionExternalKey() + ", amount=" + existing.getAmount() +
+                                 " and does not match input amount=" + request.getAmount().negate());
+        return existing.getStatus() == request.getStatus() ? existing : null;
     }
 
     @Nullable

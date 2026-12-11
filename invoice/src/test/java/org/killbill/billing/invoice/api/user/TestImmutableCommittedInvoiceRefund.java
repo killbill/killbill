@@ -19,11 +19,19 @@
 package org.killbill.billing.invoice.api.user;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.killbill.billing.ErrorCode;
 import org.killbill.billing.account.api.Account;
@@ -90,6 +98,88 @@ public class TestImmutableCommittedInvoiceRefund extends ImmutableCommittedInvoi
         Assert.assertEquals(again.getId(), refund.getId());
         Assert.assertEquals(getRefunds(paymentId).size(), 1);
         getSingleCorrection(account, original);
+        assertOriginalContentUnchanged(original);
+        Assert.assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+    }
+
+    // IMP-013 (AD-023): without the pre-check, the redelivery would rebuild the correction and fail on the remaining amount of the second item
+    @Test(groups = "slow")
+    public void testDuplicateSuccessWithExplicitAmountsReturnsRecordedRefund() throws Exception {
+        final Account account = invoiceUtil.createAccount(callContext);
+        final Invoice original = createPaidTwoItemInvoice(account);
+        final UUID paymentId = getPaymentId(original);
+        final Map<UUID, BigDecimal> adjustments = Map.of(original.getInvoiceItems().get(0).getId(), new BigDecimal("50.00"),
+                                                         original.getInvoiceItems().get(1).getId(), new BigDecimal("30.00"));
+
+        final InvoicePayment refund = invoiceInternalApi.recordRefund(paymentId, UUID.randomUUID(), new BigDecimal("80.00"), true, adjustments, "refund-key", InvoicePaymentStatus.SUCCESS, Boolean.TRUE, internalCallContext);
+        final InvoicePayment again = invoiceInternalApi.recordRefund(paymentId, UUID.randomUUID(), new BigDecimal("80.00"), true, adjustments, "refund-key", InvoicePaymentStatus.SUCCESS, Boolean.TRUE, internalCallContext);
+
+        Assert.assertEquals(again.getId(), refund.getId());
+        Assert.assertEquals(getRefunds(paymentId).size(), 1);
+        getSingleCorrection(account, original);
+        Assert.assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+    }
+
+    @Test(groups = "slow")
+    public void testConflictingRefundIsRejected() throws Exception {
+        final Account account = invoiceUtil.createAccount(callContext);
+        final Invoice original = createPaidTwoItemInvoice(account);
+        final Invoice other = createPaidTwoItemInvoice(account);
+        final UUID paymentId = getPaymentId(original);
+        final Map<UUID, BigDecimal> adjustments = Map.of(original.getInvoiceItems().get(1).getId(), new BigDecimal("50.00"));
+        invoiceInternalApi.recordRefund(paymentId, UUID.randomUUID(), new BigDecimal("50.00"), true, adjustments, "refund-key", InvoicePaymentStatus.SUCCESS, Boolean.TRUE, internalCallContext);
+
+        try {
+            invoiceInternalApi.recordRefund(paymentId, UUID.randomUUID(), new BigDecimal("40.00"), true, Map.of(original.getInvoiceItems().get(0).getId(), new BigDecimal("40.00")), "refund-key", InvoicePaymentStatus.SUCCESS, Boolean.TRUE, internalCallContext);
+            Assert.fail("Expected the amount conflict to be rejected");
+        } catch (final IllegalStateException e) {
+            Assert.assertTrue(e.getMessage().contains("does not match input amount"), e.getMessage());
+        }
+        try {
+            invoiceInternalApi.recordRefund(getPaymentId(other), UUID.randomUUID(), new BigDecimal("50.00"), true, Map.of(other.getInvoiceItems().get(1).getId(), new BigDecimal("50.00")), "refund-key", InvoicePaymentStatus.SUCCESS, Boolean.TRUE, internalCallContext);
+            Assert.fail("Expected the payment conflict to be rejected");
+        } catch (final IllegalStateException e) {
+            Assert.assertTrue(e.getMessage().contains("does not match input paymentId"), e.getMessage());
+        }
+
+        // One correction (for the first refund) and the two paid invoices
+        Assert.assertEquals(invoiceUserApi.getInvoicesByAccount(account.getId(), false, false, true, callContext).size(), 3);
+        assertOriginalContentUnchanged(other);
+        Assert.assertEquals(getRefunds(getPaymentId(other)).size(), 0);
+    }
+
+    @Test(groups = "slow")
+    public void testConcurrentDuplicatesCreateOneCorrection() throws Exception {
+        final Account account = invoiceUtil.createAccount(callContext);
+        final Invoice original = createPaidTwoItemInvoice(account);
+        final UUID paymentId = getPaymentId(original);
+        final Map<UUID, BigDecimal> adjustments = Map.of(original.getInvoiceItems().get(0).getId(), new BigDecimal("50.00"),
+                                                         original.getInvoiceItems().get(1).getId(), new BigDecimal("30.00"));
+
+        final int nbThreads = 4;
+        final ExecutorService executor = Executors.newFixedThreadPool(nbThreads);
+        final CountDownLatch start = new CountDownLatch(1);
+        try {
+            final List<Future<InvoicePayment>> futures = new ArrayList<>();
+            for (int i = 0; i < nbThreads; i++) {
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    return invoiceInternalApi.recordRefund(paymentId, UUID.randomUUID(), new BigDecimal("80.00"), true, adjustments, "refund-key", InvoicePaymentStatus.SUCCESS, Boolean.TRUE, internalCallContext);
+                }));
+            }
+            start.countDown();
+            final Set<UUID> refundIds = new HashSet<>();
+            for (final Future<InvoicePayment> future : futures) {
+                refundIds.add(future.get(60, TimeUnit.SECONDS).getId());
+            }
+            Assert.assertEquals(refundIds.size(), 1);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Assert.assertEquals(getRefunds(paymentId).size(), 1);
+        final Invoice correction = getSingleCorrection(account, original);
+        Assert.assertEquals(correction.getInvoiceItems().stream().filter(i -> i.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ).count(), 2);
         assertOriginalContentUnchanged(original);
         Assert.assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
     }
