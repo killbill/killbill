@@ -29,7 +29,6 @@ import org.apache.shiro.cache.CacheException;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.mgt.SecurityManager;
 import org.apache.shiro.mgt.SubjectDAO;
-import org.ehcache.integrations.shiro.EhcacheShiro;
 import org.killbill.billing.util.config.definition.EhCacheConfig;
 import org.killbill.commons.metrics.api.MetricRegistry;
 import org.slf4j.Logger;
@@ -84,9 +83,6 @@ public class EhcacheShiroManagerProvider extends EhCacheProviderBase implements 
     }
 
     // Custom createCache implementation going through JCache layer to enable stats, etc.
-    // Uses composition instead of inheritance since shiro-ehcache3:1.0.0 is compiled against
-    // Shiro 1.x interfaces (org.apache.shiro.util.Initializable/Destroyable) which moved
-    // to org.apache.shiro.lang.util in Shiro 2.0.
     private final class EhcacheShiroManagerWrapper implements org.apache.shiro.cache.CacheManager {
 
         private final Logger log = LoggerFactory.getLogger(EhcacheShiroManagerWrapper.class);
@@ -124,7 +120,7 @@ public class EhcacheShiroManagerProvider extends EhCacheProviderBase implements 
                 log.info("Using existing EhcacheShiro named [{}]", name);
             }
 
-            return new EhcacheShiro<K, V>(cache);
+            return new EhcacheShiroCache<K, V>(cache);
         }
     }
 }
