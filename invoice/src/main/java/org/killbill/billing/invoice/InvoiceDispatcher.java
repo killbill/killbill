@@ -20,6 +20,7 @@
 package org.killbill.billing.invoice;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -59,6 +60,7 @@ import org.killbill.billing.entitlement.api.SubscriptionEventType;
 import org.killbill.billing.entity.EntityBase;
 import org.killbill.billing.events.BusInternalEvent;
 import org.killbill.billing.events.EffectiveSubscriptionInternalEvent;
+import org.killbill.billing.events.InvoiceCorrectionInternalEvent;
 import org.killbill.billing.events.InvoiceNotificationInternalEvent;
 import org.killbill.billing.events.RequestedSubscriptionInternalEvent;
 import org.killbill.billing.invoice.InvoiceDispatcher.FutureAccountNotifications.FutureAccountNotificationsBuilder;
@@ -78,6 +80,7 @@ import org.killbill.billing.invoice.api.user.DefaultNullInvoiceEvent;
 import org.killbill.billing.invoice.calculator.InvoiceCalculatorUtils;
 import org.killbill.billing.invoice.dao.ExistingInvoiceMetadata;
 import org.killbill.billing.invoice.dao.InvoiceDao;
+import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDaoHelper;
@@ -110,6 +113,7 @@ import org.killbill.billing.util.callcontext.InternalCallContextFactory;
 import org.killbill.billing.util.callcontext.TenantContext;
 import org.killbill.billing.util.config.TimeSpanConverter;
 import org.killbill.billing.util.config.definition.InvoiceConfig;
+import org.killbill.billing.util.currency.KillBillMoney;
 import org.killbill.billing.util.globallocker.LockerType;
 import org.killbill.billing.util.optimizer.BusOptimizer;
 import org.killbill.billing.util.queue.QueueRetryException;
@@ -1371,7 +1375,11 @@ public class InvoiceDispatcher {
                     // update child item amount for existing parent invoice item
                     final BigDecimal newChildInvoiceAmount = childInvoiceAmount.add(item.getAmount());
                     log.info("Updating existing itemId='{}', oldAmount='{}', newAmount='{}' on existing DRAFT invoiceId='{}'", item.getId(), item.getAmount(), newChildInvoiceAmount, draftParentInvoice.getId());
-                    invoiceDao.updateInvoiceItemAmount(item.getId(), newChildInvoiceAmount, parentContext);
+                    // Issue #2332 (P1): the relation is recorded atomically with the fold, otherwise the child invoice cannot be resolved to its parent later on (e.g. for a correction)
+                    final InvoiceParentChildModelDao foldRelation = new InvoiceParentChildModelDao(draftParentInvoice.getId(), childInvoiceId, childAccount.getId());
+                    if (!invoiceDao.updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(item.getId(), newChildInvoiceAmount, foldRelation, parentContext)) {
+                        log.info("Child invoiceId='{}' is already related to a parent invoice, not folding it again into DRAFT invoiceId='{}'", childInvoiceId, draftParentInvoice.getId());
+                    }
                     return;
                 }
             }
@@ -1497,6 +1505,167 @@ public class InvoiceDispatcher {
         // update item amount
         final BigDecimal newParentInvoiceItemAmount = childInvoiceAdjustmentAmount.add(parentSummaryInvoiceItem.getAmount());
         invoiceDao.updateInvoiceItemAmount(parentSummaryInvoiceItem.getId(), newParentInvoiceItemAmount, parentContext);
+    }
+
+    // Issue #2332 (AD-051): serializes the internal commit of a parent invoice with the parent correction propagation (same ACCNT_INV_PAY lock on the parent account),
+    // as the user API commit already does through InvoiceApiHelper. No other lock is taken while it is held.
+    public void commitParentInvoice(final UUID invoiceId, final InternalCallContext context) throws InvoiceApiException {
+        final UUID parentAccountId = invoiceDao.getById(invoiceId, context).getAccountId();
+        GlobalLock lock = null;
+        try {
+            lock = locker.lockWithNumberOfTries(LockerType.ACCNT_INV_PAY.toString(), parentAccountId.toString(), invoiceConfig.getMaxGlobalLockRetries());
+            invoiceDao.changeInvoiceStatus(invoiceId, InvoiceStatus.COMMITTED, context);
+        } catch (final LockFailedException e) {
+            // The parent invoice stays DRAFT: the exception must reach the notification queue, which retries failed handlers
+            log.error("Failed to commit parent invoiceId='{}', could not acquire lock on parentAccountId='{}'", invoiceId, parentAccountId, e);
+            throw new InvoiceApiException(e, ErrorCode.UNEXPECTED_ERROR, "Failed to commit parent invoice: failed to acquire lock");
+        } finally {
+            if (lock != null) {
+                lock.release();
+            }
+        }
+    }
+
+    // Issue #2332 (IMP-010, AD-018, AD-060): propagates the commercial content of a correction invoice to the parent, once.
+    // The handler owns the propagation of correction events: the legacy mirror skips them (IMP-008).
+    public void processParentInvoiceForCorrection(final Account childAccount, final InvoiceCorrectionInternalEvent event, final InternalCallContext context) throws InvoiceApiException {
+        GlobalLock lock = null;
+        try {
+            lock = locker.lockWithNumberOfTries(LockerType.ACCNT_INV_PAY.toString(), childAccount.getParentAccountId().toString(), invoiceConfig.getMaxGlobalLockRetries());
+
+            try {
+                processParentInvoiceForCorrectionWithLock(childAccount, event, context);
+            } catch (final InvoiceApiException e) {
+                if (e.getCode() != ErrorCode.INVOICE_ALREADY_COMMITTED.getCode()) {
+                    throw e;
+                }
+                // AD-051: the parent was committed (internal commit path, no lock) between our read and our write. Re-evaluate once against the COMMITTED parent; ids are deterministic so this is idempotent
+                log.info("Parent invoice committed concurrently, re-evaluating correction invoiceId='{}'", event.getCorrectionInvoiceId());
+                processParentInvoiceForCorrectionWithLock(childAccount, event, context);
+            }
+        } catch (final LockFailedException e) {
+            log.warn("Failed to propagate correction invoiceId='{}' to parentAccountId='{}', could not acquire lock", event.getCorrectionInvoiceId(), childAccount.getParentAccountId(), e);
+            throw new QueueRetryException(e, TimeSpanConverter.toListPeriod(invoiceConfig.getRescheduleIntervalOnLock(context)));
+        } finally {
+            if (lock != null) {
+                lock.release();
+            }
+        }
+    }
+
+    private void processParentInvoiceForCorrectionWithLock(final Account childAccount, final InvoiceCorrectionInternalEvent event, final InternalCallContext context) throws InvoiceApiException {
+        if (event.getOriginalInvoiceIds().size() != 1) {
+            throw new IllegalStateException("Parent propagation supports a single original invoice, correctionInvoiceId=" + event.getCorrectionInvoiceId() + ", originalInvoiceIds=" + event.getOriginalInvoiceIds());
+        }
+        final UUID correctionInvoiceId = event.getCorrectionInvoiceId();
+        final UUID originalInvoiceId = event.getOriginalInvoiceIds().get(0);
+        final boolean immutableMode = event.isImmutableMode();
+
+        final InvoiceModelDao originalInvoice = invoiceDao.getById(originalInvoiceId, context);
+        final InvoiceModelDao parentInvoice = originalInvoice.getParentInvoice();
+        if (parentInvoice == null) {
+            // Not resolvable with the persisted data (see 2332 IMP-010): failing loudly rather than leaving the parent balance silently wrong
+            log.error("Correction invoiceId='{}' cannot be propagated: original invoiceId='{}' has no parent invoice", correctionInvoiceId, originalInvoiceId);
+            throw new IllegalStateException("Cannot propagate correction invoiceId=" + correctionInvoiceId + ": original invoiceId=" + originalInvoiceId + " has no parent invoice");
+        }
+
+        final InvoiceModelDao correctionInvoice = invoiceDao.getById(correctionInvoiceId, context);
+        if (!childAccount.getId().equals(correctionInvoice.getAccountId())) {
+            throw new IllegalStateException("Correction invoiceId=" + correctionInvoiceId + " does not belong to accountId=" + childAccount.getId());
+        }
+
+        // Commercial content only: settlement items (e.g. CBA_ADJ) are excluded, and plugin tax corrections are included
+        BigDecimal delta = BigDecimal.ZERO;
+        LocalDate adjustmentDate = null;
+        for (final InvoiceItem item : new DefaultInvoice(correctionInvoice).getInvoiceItems()) {
+            final boolean isItemAdjustment = InvoiceItemType.ITEM_ADJ.equals(item.getInvoiceItemType());
+            if (isItemAdjustment || InvoiceCalculatorUtils.isCharge(item)) {
+                delta = delta.add(item.getAmount());
+            }
+            if (isItemAdjustment && adjustmentDate == null) {
+                adjustmentDate = item.getStartDate();
+            }
+        }
+        delta = KillBillMoney.of(delta, correctionInvoice.getCurrency());
+        if (delta.compareTo(BigDecimal.ZERO) == 0) {
+            log.info("Correction invoiceId='{}' has no commercial amount to propagate", correctionInvoiceId);
+            return;
+        }
+
+        final Long parentAccountRecordId = internalCallContextFactory.getRecordIdFromObject(childAccount.getParentAccountId(), ObjectType.ACCOUNT, buildTenantContext(context));
+        final InternalCallContext parentContext = internalCallContextFactory.createInternalCallContext(parentAccountRecordId, context);
+
+        final InvoiceItemModelDao parentSummaryInvoiceItem = parentInvoice.getInvoiceItems().stream()
+                .filter(input -> InvoiceItemType.PARENT_SUMMARY.equals(input.getType()) && originalInvoice.getAccountId().equals(input.getChildAccountId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No PARENT_SUMMARY item for accountId=" + originalInvoice.getAccountId() + " on parent invoiceId=" + parentInvoice.getId()));
+
+        final UUID draftItemId = deterministicParentCorrectionId(correctionInvoiceId, originalInvoiceId, "draft-item");
+        final UUID committedItemId = deterministicParentCorrectionId(correctionInvoiceId, originalInvoiceId, "committed-item");
+        final UUID committedInvoiceId = deterministicParentCorrectionId(correctionInvoiceId, originalInvoiceId, "committed-invoice");
+
+        // Both artifacts are checked whatever the current parent status is: a correction applied while the parent was DRAFT must not be applied again once COMMITTED
+        final InvoiceItemModelDao existingDraftItem = parentInvoice.getInvoiceItems().stream().filter(input -> draftItemId.equals(input.getId())).findFirst().orElse(null);
+        InvoiceModelDao existingCommittedInvoice = null;
+        try {
+            existingCommittedInvoice = invoiceDao.getById(committedInvoiceId, parentContext);
+        } catch (final InvoiceApiException e) {
+            if (e.getCode() != ErrorCode.INVOICE_NOT_FOUND.getCode()) {
+                throw e;
+            }
+        }
+        if (existingDraftItem != null || existingCommittedInvoice != null) {
+            if (existingDraftItem != null) {
+                verifyParentCorrectionItem(existingDraftItem, parentInvoice.getId(), parentInvoice.getAccountId(), parentSummaryInvoiceItem, delta);
+            }
+            if (existingCommittedInvoice != null) {
+                final InvoiceItemModelDao item = existingCommittedInvoice.getInvoiceItems().stream().filter(input -> committedItemId.equals(input.getId())).findFirst().orElse(null);
+                if (!parentInvoice.getAccountId().equals(existingCommittedInvoice.getAccountId()) || item == null) {
+                    throw new IllegalStateException("Invoice " + committedInvoiceId + " does not match the parent propagation of correctionInvoiceId=" + correctionInvoiceId);
+                }
+                verifyParentCorrectionItem(item, committedInvoiceId, parentInvoice.getAccountId(), parentSummaryInvoiceItem, delta);
+            }
+            log.info("Correction invoiceId='{}' already propagated to parent invoiceId='{}'", correctionInvoiceId, parentInvoice.getId());
+            return;
+        }
+
+        if (InvoiceModelDaoHelper.getRawBalanceForRegularInvoice(parentInvoice).compareTo(BigDecimal.ZERO) == 0) {
+            // Same as the legacy mirror: nothing is propagated to a paid parent invoice
+            log.info("Correction invoiceId='{}' not propagated to paid parent invoiceId='{}'", correctionInvoiceId, parentInvoice.getId());
+            return;
+        }
+
+        final String description = "Adjustment for account ".concat(childAccount.getExternalKey());
+        final LocalDate startDate = adjustmentDate != null ? adjustmentDate : context.toLocalDate(context.getCreatedDate());
+        if (InvoiceStatus.DRAFT.equals(parentInvoice.getStatus())) {
+            final ItemAdjInvoiceItem adj = new ItemAdjInvoiceItem(draftItemId, context.getCreatedDate(), parentInvoice.getId(), parentInvoice.getAccountId(), startDate, description, delta, parentInvoice.getCurrency(), parentSummaryInvoiceItem.getId(), null);
+            parentInvoice.addInvoiceItem(new InvoiceItemModelDao(adj));
+            log.info("Adding itemId='{}', amount='{}' on DRAFT parent invoiceId='{}' for correction invoiceId='{}'", draftItemId, delta, parentInvoice.getId(), correctionInvoiceId);
+            invoiceDao.createInvoices(List.of(parentInvoice), null, Collections.emptySet(), null, null, false, immutableMode, parentContext);
+        } else if (InvoiceStatus.COMMITTED.equals(parentInvoice.getStatus())) {
+            final LocalDate today = context.toLocalDate(context.getCreatedDate());
+            final InvoiceModelDao parentCorrectionInvoice = new InvoiceModelDao(committedInvoiceId, null, parentInvoice.getAccountId(), null, today, today, parentInvoice.getCurrency(), false, InvoiceStatus.COMMITTED, true);
+            final ItemAdjInvoiceItem adj = new ItemAdjInvoiceItem(committedItemId, context.getCreatedDate(), committedInvoiceId, parentInvoice.getAccountId(), startDate, description, delta, parentInvoice.getCurrency(), parentSummaryInvoiceItem.getId(), null);
+            parentCorrectionInvoice.addInvoiceItem(new InvoiceItemModelDao(adj));
+            log.info("Creating COMMITTED correction invoiceId='{}', amount='{}' on parent invoiceId='{}' for correction invoiceId='{}'", committedInvoiceId, delta, parentInvoice.getId(), correctionInvoiceId);
+            invoiceDao.createInvoices(List.of(parentCorrectionInvoice), null, Collections.emptySet(), null, null, false, new CorrectionDescriptor(committedInvoiceId, List.of(parentInvoice.getId()), immutableMode), parentContext);
+        } else {
+            log.warn("Correction invoiceId='{}' not propagated: parent invoiceId='{}' has status='{}'", correctionInvoiceId, parentInvoice.getId(), parentInvoice.getStatus());
+        }
+    }
+
+    private static UUID deterministicParentCorrectionId(final UUID correctionInvoiceId, final UUID originalInvoiceId, final String artifact) {
+        return UUID.nameUUIDFromBytes(("parent-correction:" + correctionInvoiceId + ":" + originalInvoiceId + ":" + artifact).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void verifyParentCorrectionItem(final InvoiceItemModelDao item, final UUID expectedInvoiceId, final UUID expectedAccountId, final InvoiceItemModelDao parentSummaryInvoiceItem, final BigDecimal expectedAmount) {
+        if (!InvoiceItemType.ITEM_ADJ.equals(item.getType()) ||
+            !expectedInvoiceId.equals(item.getInvoiceId()) ||
+            !expectedAccountId.equals(item.getAccountId()) ||
+            !parentSummaryInvoiceItem.getId().equals(item.getLinkedItemId()) ||
+            item.getAmount().compareTo(expectedAmount) != 0) {
+            throw new IllegalStateException("Existing item " + item.getId() + " does not match the expected parent propagation: " + item);
+        }
     }
 
     private static class InvoiceWithFutureNotifications {

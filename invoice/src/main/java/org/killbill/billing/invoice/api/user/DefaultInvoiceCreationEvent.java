@@ -25,6 +25,7 @@ import org.killbill.billing.events.InvoiceCreationInternalEvent;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class DefaultInvoiceCreationEvent extends BusEventBase implements InvoiceCreationInternalEvent {
@@ -33,12 +34,25 @@ public class DefaultInvoiceCreationEvent extends BusEventBase implements Invoice
     private final UUID accountId;
     private final BigDecimal amountOwed;
     private final Currency currency;
+    // Null (and omitted from the JSON) unless the invoice is a correction invoice
+    private final Boolean correction;
+
+    public DefaultInvoiceCreationEvent(final UUID invoiceId,
+                                       final UUID accountId,
+                                       final BigDecimal amountOwed,
+                                       final Currency currency,
+                                       final Long searchKey1,
+                                       final Long searchKey2,
+                                       final UUID userToken) {
+        this(invoiceId, accountId, amountOwed, currency, null, searchKey1, searchKey2, userToken);
+    }
 
     @JsonCreator
     public DefaultInvoiceCreationEvent(@JsonProperty("invoiceId") final UUID invoiceId,
                                        @JsonProperty("accountId") final UUID accountId,
                                        @JsonProperty("amountOwed") final BigDecimal amountOwed,
                                        @JsonProperty("currency") final Currency currency,
+                                       @JsonProperty("correction") final Boolean correction,
                                        @JsonProperty("searchKey1") final Long searchKey1,
                                        @JsonProperty("searchKey2") final Long searchKey2,
                                        @JsonProperty("userToken") final UUID userToken) {
@@ -47,6 +61,7 @@ public class DefaultInvoiceCreationEvent extends BusEventBase implements Invoice
         this.accountId = accountId;
         this.amountOwed = amountOwed;
         this.currency = currency;
+        this.correction = correction;
     }
 
     @JsonIgnore
@@ -73,6 +88,11 @@ public class DefaultInvoiceCreationEvent extends BusEventBase implements Invoice
     @Override
     public Currency getCurrency() {
         return currency;
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Boolean getCorrection() {
+        return correction;
     }
 
     @Override
@@ -103,7 +123,7 @@ public class DefaultInvoiceCreationEvent extends BusEventBase implements Invoice
         if (invoiceId != null ? !invoiceId.equals(that.invoiceId) : that.invoiceId != null) {
             return false;
         }
-        return true;
+        return java.util.Objects.equals(correction, that.correction);
     }
 
     @Override
@@ -112,6 +132,7 @@ public class DefaultInvoiceCreationEvent extends BusEventBase implements Invoice
         result = 31 * result + (accountId != null ? accountId.hashCode() : 0);
         result = 31 * result + (amountOwed != null ? amountOwed.hashCode() : 0);
         result = 31 * result + (currency != null ? currency.hashCode() : 0);
+        result = 31 * result + (correction != null ? correction.hashCode() : 0);
         return result;
     }
 }

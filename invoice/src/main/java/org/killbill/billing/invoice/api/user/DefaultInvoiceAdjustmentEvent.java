@@ -23,22 +23,35 @@ import org.killbill.billing.events.InvoiceAdjustmentInternalEvent;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class DefaultInvoiceAdjustmentEvent extends BusEventBase implements InvoiceAdjustmentInternalEvent {
 
     private final UUID invoiceId;
     private final UUID accountId;
+    // Null (and omitted from the JSON) unless the adjustment results from a correction invoice
+    private final UUID correctionInvoiceId;
+
+    public DefaultInvoiceAdjustmentEvent(final UUID invoiceId,
+                                         final UUID accountId,
+                                         final Long searchKey1,
+                                         final Long searchKey2,
+                                         final UUID userToken) {
+        this(invoiceId, accountId, null, searchKey1, searchKey2, userToken);
+    }
 
     @JsonCreator
     public DefaultInvoiceAdjustmentEvent(@JsonProperty("invoiceId") final UUID invoiceId,
                                          @JsonProperty("accountId") final UUID accountId,
+                                         @JsonProperty("correctionInvoiceId") final UUID correctionInvoiceId,
                                          @JsonProperty("searchKey1") final Long searchKey1,
                                          @JsonProperty("searchKey2") final Long searchKey2,
                                          @JsonProperty("userToken") final UUID userToken) {
         super(searchKey1, searchKey2, userToken);
         this.invoiceId = invoiceId;
         this.accountId = accountId;
+        this.correctionInvoiceId = correctionInvoiceId;
     }
 
     @Override
@@ -51,6 +64,11 @@ public class DefaultInvoiceAdjustmentEvent extends BusEventBase implements Invoi
         return accountId;
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Override
+    public UUID getCorrectionInvoiceId() {
+        return correctionInvoiceId;
+    }
 
     @JsonIgnore
     @Override
@@ -85,13 +103,14 @@ public class DefaultInvoiceAdjustmentEvent extends BusEventBase implements Invoi
         if (invoiceId != null ? !invoiceId.equals(that.invoiceId) : that.invoiceId != null) {
             return false;
         }
-        return true;
+        return java.util.Objects.equals(correctionInvoiceId, that.correctionInvoiceId);
     }
 
     @Override
     public int hashCode() {
         int result = invoiceId != null ? invoiceId.hashCode() : 0;
         result = 31 * result + (accountId != null ? accountId.hashCode() : 0);
+        result = 31 * result + (correctionInvoiceId != null ? correctionInvoiceId.hashCode() : 0);
         return result;
     }
 }

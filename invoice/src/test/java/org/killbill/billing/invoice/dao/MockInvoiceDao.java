@@ -100,6 +100,30 @@ public class MockInvoiceDao extends MockEntityDaoBase<InvoiceModelDao, Invoice, 
         }
     }
 
+    @Override
+    public List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> invoiceModelDaos,
+                                                    @Nullable final BillingEventSet billingEvents,
+                                                    final Set<InvoiceTrackingModelDao> trackingIds,
+                                                    final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                                    @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                                    final boolean returnCreatedInvoiceItems,
+                                                    final boolean immutableMode,
+                                                    final InternalCallContext context) {
+        return createInvoices(invoiceModelDaos, billingEvents, trackingIds, callbackDateTimePerSubscriptions, existingInvoiceMetadataOrNull, returnCreatedInvoiceItems, context);
+    }
+
+    @Override
+    public List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> invoiceModelDaos,
+                                                    @Nullable final BillingEventSet billingEvents,
+                                                    final Set<InvoiceTrackingModelDao> trackingIds,
+                                                    final FutureAccountNotifications callbackDateTimePerSubscriptions,
+                                                    @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
+                                                    final boolean returnCreatedInvoiceItems,
+                                                    final CorrectionDescriptor correctionDescriptor,
+                                                    final InternalCallContext context) {
+        return createInvoices(invoiceModelDaos, billingEvents, trackingIds, callbackDateTimePerSubscriptions, existingInvoiceMetadataOrNull, returnCreatedInvoiceItems, context);
+    }
+
     private UUID getAccountIdByRecordId(final Long accountRecordId) {
         return accountRecordIds.entrySet().stream()
                 .filter(entry -> accountRecordId.equals(entry.getValue()))
@@ -431,6 +455,23 @@ public class MockInvoiceDao extends MockEntityDaoBase<InvoiceModelDao, Invoice, 
     }
 
     @Override
+    public InvoicePaymentModelDao createRefund(final UUID paymentId, final UUID paymentAttemptId, final BigDecimal amount, final boolean isInvoiceAdjusted,
+                                               final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts, final String transactionExternalKey,
+                                               final InvoicePaymentStatus status, final boolean immutableMode, final InternalCallContext context)
+            throws InvoiceApiException {
+        return null;
+    }
+
+    @Override
+    public InvoicePaymentModelDao createRefund(final UUID paymentId, final UUID paymentAttemptId, final BigDecimal amount, final boolean isInvoiceAdjusted,
+                                               final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts, final String transactionExternalKey,
+                                               final InvoicePaymentStatus status, final boolean immutableMode,
+                                               final InvoiceModelDao correctionInvoice, final CorrectionDescriptor correctionDescriptor, final InternalCallContext context)
+            throws InvoiceApiException {
+        return null;
+    }
+
+    @Override
     public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final InternalCallContext context) throws InvoiceApiException {
         throw new UnsupportedOperationException();
     }
@@ -445,6 +486,16 @@ public class MockInvoiceDao extends MockEntityDaoBase<InvoiceModelDao, Invoice, 
 
     @Override
     public void changeInvoiceStatus(final UUID invoiceId, final InvoiceStatus newState, final InternalCallContext context) throws InvoiceApiException {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void deleteCBA(final UUID accountId, final UUID invoiceId, final UUID invoiceItemId, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void changeInvoiceStatus(final UUID invoiceId, final InvoiceStatus newState, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
         throw new UnsupportedOperationException();
     }
 
@@ -464,6 +515,16 @@ public class MockInvoiceDao extends MockEntityDaoBase<InvoiceModelDao, Invoice, 
     }
 
     public void updateInvoiceItemAmount(final UUID invoiceItemId, final BigDecimal amount, final InternalCallContext context) throws InvoiceApiException {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void updateInvoiceItemAmount(final UUID invoiceItemId, final BigDecimal amount, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public boolean updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(final UUID invoiceItemId, final BigDecimal amount, final InvoiceParentChildModelDao invoiceRelation, final InternalCallContext context) throws InvoiceApiException {
         throw new UnsupportedOperationException();
     }
 

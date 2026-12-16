@@ -26,6 +26,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import javax.annotation.Nullable;
+
 import jakarta.inject.Inject;
 
 import org.joda.time.DateTime;
@@ -37,22 +39,21 @@ import org.killbill.billing.callcontext.InternalTenantContext;
 import org.killbill.billing.catalog.api.Currency;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
-import org.killbill.billing.invoice.api.InvoiceApiHelper;
 import org.killbill.billing.invoice.api.InvoiceInternalApi;
 import org.killbill.billing.invoice.api.InvoicePayment;
 import org.killbill.billing.invoice.api.InvoicePaymentStatus;
 import org.killbill.billing.invoice.api.InvoicePaymentType;
 import org.killbill.billing.invoice.api.InvoiceStatus;
-import org.killbill.billing.invoice.api.WithAccountLock;
+import org.killbill.billing.invoice.api.RefundCorrectionRecorder;
+import org.killbill.billing.invoice.api.RefundCorrectionRequest;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
 import org.killbill.billing.invoice.dao.InvoicePaymentModelDao;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.DefaultInvoicePayment;
-import org.killbill.billing.payment.api.PluginProperty;
 import org.killbill.commons.utils.annotation.VisibleForTesting;
-import org.killbill.billing.util.callcontext.CallContext;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
+import org.killbill.billing.util.config.definition.InvoiceConfig;
 import org.killbill.billing.util.callcontext.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,15 +63,18 @@ public class DefaultInvoiceInternalApi implements InvoiceInternalApi {
     private static final Logger log = LoggerFactory.getLogger(DefaultInvoiceInternalApi.class);
 
     private final InvoiceDao dao;
-    private final InvoiceApiHelper invoiceApiHelper;
+    private final RefundCorrectionRecorder refundCorrectionRecorder;
+    private final InvoiceConfig invoiceConfig;
     private final InternalCallContextFactory internalCallContextFactory;
 
     @Inject
     public DefaultInvoiceInternalApi(final InvoiceDao dao,
-                                     final InvoiceApiHelper invoiceApiHelper,
+                                     final RefundCorrectionRecorder refundCorrectionRecorder,
+                                     final InvoiceConfig invoiceConfig,
                                      final InternalCallContextFactory internalCallContextFactory) {
         this.dao = dao;
-        this.invoiceApiHelper = invoiceApiHelper;
+        this.refundCorrectionRecorder = refundCorrectionRecorder;
+        this.invoiceConfig = invoiceConfig;
         this.internalCallContextFactory = internalCallContextFactory;
     }
 
@@ -128,25 +132,22 @@ public class DefaultInvoiceInternalApi implements InvoiceInternalApi {
 
     @Override
     public InvoicePayment recordRefund(final UUID paymentId, final UUID paymentAttemptId, final BigDecimal amount, final boolean isInvoiceAdjusted, final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts, final String transactionExternalKey, final InvoicePaymentStatus status, final InternalCallContext context) throws InvoiceApiException {
+        return recordRefund(paymentId, paymentAttemptId, amount, isInvoiceAdjusted, invoiceItemIdsWithAmounts, transactionExternalKey, status, null, context);
+    }
+
+    @Override
+    public InvoicePayment recordRefund(final UUID paymentId, final UUID paymentAttemptId, final BigDecimal amount, final boolean isInvoiceAdjusted, final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts, final String transactionExternalKey, final InvoicePaymentStatus status, @Nullable final Boolean capturedImmutableMode, final InternalCallContext context) throws InvoiceApiException {
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvoiceApiException(ErrorCode.PAYMENT_REFUND_AMOUNT_NEGATIVE_OR_NULL, paymentId, amount);
         }
 
-        final InvoicePaymentModelDao refund = dao.createRefund(paymentId, paymentAttemptId, amount, isInvoiceAdjusted, invoiceItemIdsWithAmounts, transactionExternalKey, status, context);
-        // See https://github.com/killbill/killbill/issues/265
-        final CallContext callContext = internalCallContextFactory.createCallContext(context);
-        final DefaultInvoice invoice = getInvoiceByIdInternal(refund.getInvoiceId(), context);
-        final UUID accountId = invoice.getAccountId();
-        final WithAccountLock withAccountLock = new WithAccountLock() {
-            @Override
-            public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
-                return List.of(invoice);
-            }
-        };
+        final RefundCorrectionRequest request = new RefundCorrectionRequest(paymentId, paymentAttemptId, amount, isInvoiceAdjusted, invoiceItemIdsWithAmounts, transactionExternalKey, status);
+        return new DefaultInvoicePayment(refundCorrectionRecorder.recordRefund(request, capturedImmutableMode, context));
+    }
 
-        final LinkedList<PluginProperty> pluginProperties = new LinkedList<PluginProperty>();
-        invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, pluginProperties, true, callContext);
-        return new DefaultInvoicePayment(refund);
+    @Override
+    public boolean isCommittedInvoiceImmutable(final InternalTenantContext context) {
+        return invoiceConfig.isCommittedInvoiceImmutable(context);
     }
 
     @Override

@@ -38,6 +38,7 @@ public interface BusInternalEvent extends BusEvent {
         CUSTOM_FIELD_DELETION,
         ENTITLEMENT_TRANSITION,
         INVOICE_ADJUSTMENT,
+        INVOICE_CORRECTION,
         INVOICE_CREATION,
         INVOICE_NOTIFICATION,
         INVOICE_EMPTY,
