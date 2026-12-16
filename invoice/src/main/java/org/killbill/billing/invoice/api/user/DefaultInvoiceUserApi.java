@@ -692,12 +692,18 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
         final WithAccountLock withAccountLock = new WithAccountLock() {
             @Override
             public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
-                final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(invoiceId, ObjectType.INVOICE, context);
-                // Update invoice status first prior we update CTD as we typically don't update CTD for non committed invoices.
-                dao.changeInvoiceStatus(invoiceId, InvoiceStatus.COMMITTED, internalCallContext);
                 final DefaultInvoice invoice = getInvoiceInternal(invoiceId, context);
-                dispatcher.setChargedThroughDates(invoice, internalCallContext);
+                if (invoice.getStatus() != InvoiceStatus.DRAFT) {
+                    throw new InvoiceApiException(ErrorCode.INVOICE_INVALID_STATUS, InvoiceStatus.COMMITTED, invoiceId, invoice.getStatus());
+                }
                 return List.of(invoice);
+            }
+
+            @Override
+            public void onInvoiceCommitted(final UUID committedInvoiceId) throws InvoiceApiException {
+                // We typically don't update CTD for non committed invoices, so this needs to happen after the status has been updated.
+                final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(committedInvoiceId, ObjectType.INVOICE, context);
+                dispatcher.setChargedThroughDates(getInvoiceInternal(committedInvoiceId, context), internalCallContext);
             }
         };
 
@@ -706,7 +712,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
         final LinkedList<PluginProperty> properties = new LinkedList<PluginProperty>();
         properties.add(new PluginProperty(INVOICE_OPERATION, "commit", false));
 
-        invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, properties, false, context);
+        invoiceApiHelper.dispatchToInvoicePluginsAndCommitInvoices(accountId, withAccountLock, properties, context);
     }
     @Override
     public void transferChildCreditToParent(final UUID childAccountId, final CallContext context) throws InvoiceApiException {

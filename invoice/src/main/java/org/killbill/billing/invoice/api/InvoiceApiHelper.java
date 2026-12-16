@@ -82,6 +82,35 @@ public class InvoiceApiHelper {
                                                                     final LinkedList<PluginProperty> inputProperties,
                                                                     final boolean insertItems,
                                                                     final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
+        return dispatchToInvoicePlugins(accountId, isDryRun, withAccountLock, inputProperties, insertItems ? PluginItemsMode.INSERT : PluginItemsMode.NONE, contextMaybeWithoutAccountId);
+    }
+
+    /**
+     * Commit the DRAFT invoices returned by {@link WithAccountLock#prepareInvoices()}, giving a chance to the plugins to add items.
+     * For each invoice, the additional items (if any) are persisted in the same transaction as the status change.
+     */
+    public List<InvoiceItem> dispatchToInvoicePluginsAndCommitInvoices(final UUID accountId,
+                                                                       final WithAccountLock withAccountLock,
+                                                                       final LinkedList<PluginProperty> inputProperties,
+                                                                       final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
+        return dispatchToInvoicePlugins(accountId, false, withAccountLock, inputProperties, PluginItemsMode.COMMIT, contextMaybeWithoutAccountId);
+    }
+
+    private enum PluginItemsMode {
+        // Plugins aren't asked for additional items
+        NONE,
+        // Invoices are persisted with the items from getAdditionalInvoiceItems
+        INSERT,
+        // Existing DRAFT invoices are committed with the items from getAdditionalInvoiceItemsOnCommit
+        COMMIT
+    }
+
+    private List<InvoiceItem> dispatchToInvoicePlugins(final UUID accountId,
+                                                       final boolean isDryRun,
+                                                       final WithAccountLock withAccountLock,
+                                                       final LinkedList<PluginProperty> inputProperties,
+                                                       final PluginItemsMode pluginItemsMode,
+                                                       final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
         // Invoked by User API call
         final LocalDate targetDate = null;
         final List<Invoice> existingInvoices = null;
@@ -108,7 +137,7 @@ public class InvoiceApiHelper {
 
             invoicesForPlugins = withAccountLock.prepareInvoices();
 
-            if (insertItems) {
+            if (pluginItemsMode == PluginItemsMode.INSERT) {
                 final List<InvoiceModelDao> invoiceModelDaos = new LinkedList<InvoiceModelDao>();
                 for (final DefaultInvoice invoiceForPlugin : invoicesForPlugins) {
 
@@ -153,6 +182,19 @@ public class InvoiceApiHelper {
                 success = true;
 
                 return fromInvoiceItemModelDao(createdInvoiceItems);
+            } else if (pluginItemsMode == PluginItemsMode.COMMIT) {
+                final List<InvoiceItemModelDao> createdInvoiceItems = new LinkedList<InvoiceItemModelDao>();
+                for (final DefaultInvoice invoiceForPlugin : invoicesForPlugins) {
+                    final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItemsOnCommit(invoiceForPlugin, context, pluginProperties, internalCallContext);
+                    pluginProperties = itemsResult.getPluginProperties();
+
+                    createdInvoiceItems.addAll(commitInvoice(invoiceForPlugin, itemsResult.isInvoiceUpdated(), internalCallContext));
+
+                    withAccountLock.onInvoiceCommitted(invoiceForPlugin.getId());
+                }
+                success = true;
+
+                return fromInvoiceItemModelDao(createdInvoiceItems);
             } else {
                 success = true;
                 return Collections.emptyList();
@@ -173,6 +215,19 @@ public class InvoiceApiHelper {
                 invoicePluginDispatcher.onFailureCall(targetDate, null, existingInvoices, isDryRun, isRescheduled, context, pluginProperties, internalCallContext);
             }
         }
+    }
+
+    private List<InvoiceItemModelDao> commitInvoice(final DefaultInvoice draftInvoice, final boolean updatedByPlugins, final InternalCallContext internalCallContext) throws InvoiceApiException {
+        if (!updatedByPlugins) {
+            dao.changeInvoiceStatus(draftInvoice.getId(), InvoiceStatus.COMMITTED, internalCallContext);
+            return Collections.emptyList();
+        }
+
+        // The status change, the new items, the CBA logic and the invoice creation event must be part of the same transaction
+        final InvoiceModelDao invoiceModelDao = new InvoiceModelDao(draftInvoice);
+        invoiceModelDao.setStatus(InvoiceStatus.COMMITTED);
+        invoiceModelDao.addInvoiceItems(toInvoiceItemModelDao(draftInvoice.getInvoiceItems()));
+        return dao.createInvoices(List.of(invoiceModelDao), null, Collections.emptySet(), null, null, true, internalCallContext);
     }
 
     /**
