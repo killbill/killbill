@@ -20,18 +20,20 @@
 package org.killbill.billing.server.modules;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 
 import jakarta.inject.Inject;
+import jakarta.servlet.Filter;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.apache.shiro.authc.pam.FirstSuccessfulStrategy;
 import org.apache.shiro.authc.pam.ModularRealmAuthenticator;
-import org.apache.shiro.authc.pam.ModularRealmAuthenticatorWith540;
 import org.apache.shiro.cache.CacheManager;
-import org.apache.shiro.guice.web.ShiroWebModuleWith435;
+import org.apache.shiro.guice.web.ShiroWebModule;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.mgt.SubjectDAO;
 import org.apache.shiro.realm.Realm;
@@ -44,7 +46,6 @@ import org.apache.shiro.web.mgt.DefaultWebSecurityManager;
 import org.apache.shiro.web.mgt.WebSecurityManager;
 import org.apache.shiro.web.util.WebUtils;
 import org.killbill.billing.jaxrs.resources.JaxrsResource;
-import org.killbill.billing.server.security.FirstSuccessfulStrategyWith540;
 import org.killbill.billing.server.security.KillBillWebSessionManager;
 import org.killbill.billing.server.security.KillbillJdbcTenantRealm;
 import org.killbill.billing.util.config.definition.RbacConfig;
@@ -70,7 +71,7 @@ import com.google.inject.binder.AnnotatedBindingBuilder;
 
 // For Kill Bill server only.
 // See org.killbill.billing.util.glue.KillBillShiroModule for Kill Bill library.
-public class KillBillShiroWebModule extends ShiroWebModuleWith435 {
+public class KillBillShiroWebModule extends ShiroWebModule {
 
     private final ConfigSource configSource;
     private final DefaultSecurityManager defaultSecurityManager;
@@ -109,6 +110,14 @@ public class KillBillShiroWebModule extends ShiroWebModuleWith435 {
         configureShiroForTenants();
 
         expose(new TypeLiteral<Set<Realm>>() {});
+    }
+
+    // The upstream ShiroWebModule adds InvalidRequestFilter to every chain (400 on paths with ';', '\\' or non-ASCII
+    // characters). Our former copy of the module (ShiroWebModuleWith435) never had it: keep that behavior for now,
+    // see https://github.com/killbill/killbill/issues/2372
+    @Override
+    public List<FilterConfig<? extends Filter>> globalFilters() {
+        return List.of();
     }
 
     private void configureShiroForRBAC() {
@@ -164,9 +173,10 @@ public class KillBillShiroWebModule extends ShiroWebModuleWith435 {
             final DefaultWebSecurityManager defaultWebSecurityManager = new DefaultWebSecurityManager(realms);
             defaultWebSecurityManager.setSessionManager(sessionManager);
 
-            final ModularRealmAuthenticator authenticator = (ModularRealmAuthenticator) defaultWebSecurityManager.getAuthenticator();
-            authenticator.setAuthenticationStrategy(new FirstSuccessfulStrategyWith540());
-            defaultWebSecurityManager.setAuthenticator(new ModularRealmAuthenticatorWith540(defaultWebSecurityManager.getRealms(), authenticator));
+            // Realms are consulted in order and the first one that authenticates the user wins (SHIRO-540)
+            final FirstSuccessfulStrategy authenticationStrategy = new FirstSuccessfulStrategy();
+            authenticationStrategy.setStopAfterFirstSuccess(true);
+            ((ModularRealmAuthenticator) defaultWebSecurityManager.getAuthenticator()).setAuthenticationStrategy(authenticationStrategy);
 
             return defaultWebSecurityManager;
         }

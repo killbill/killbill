@@ -56,17 +56,16 @@ public class SessionModelDao {
     }
 
     public Session toSimpleSession() throws IOException {
-        final SimpleSession simpleSession = new SimpleSession();
+        // Shiro 3.x: start timestamp and host can only be set through the constructor
+        final SimpleSession simpleSession = new SimpleSession(host, startTimestamp.toDate());
         if (id != null) {
             // Make sure to use a String here! It will be used as-is as the key in Ehcache.
             // When retrieving the session, the sessionId will be a String
             // See https://github.com/killbill/killbill/issues/299
             simpleSession.setId(id);
         }
-        simpleSession.setStartTimestamp(startTimestamp.toDate());
         simpleSession.setLastAccessTime(lastAccessTime.toDate());
         simpleSession.setTimeout(timeout);
-        simpleSession.setHost(host);
 
         final Map attributes = serializer.deserialize(sessionData);
         //noinspection unchecked
