@@ -329,7 +329,48 @@ public class InvoicePluginDispatcher {
                                                                						final boolean isRescheduled,
                                                                						final InternalTenantContext tenantContext) throws InvoiceApiException {
         log.debug("Invoking invoice plugins getAdditionalInvoiceItems: isDryRun='{}', originalInvoice='{}'", isDryRun, originalInvoice);
+        return updateOriginalInvoiceWithPluginInvoiceItems(originalInvoice,
+                                                           isDryRun,
+                                                           callContext,
+                                                           pluginProperties,
+                                                           targetDate,
+                                                           existingInvoices,
+                                                           isRescheduled,
+                                                           tenantContext,
+                                                           (invoicePlugin, invoice, properties, invoiceContext) -> invoicePlugin.getAdditionalInvoiceItems(invoice, isDryRun, properties, invoiceContext));
+    }
 
+    // Same as above, but for a DRAFT invoice being committed
+    public AdditionalInvoiceItemsResult updateOriginalInvoiceWithPluginInvoiceItemsOnCommit(final DefaultInvoice originalInvoice,
+                                                                                            final CallContext callContext,
+                                                                                            final Iterable<PluginProperty> pluginProperties,
+                                                                                            final InternalTenantContext tenantContext) throws InvoiceApiException {
+        log.debug("Invoking invoice plugins getAdditionalInvoiceItemsOnCommit: originalInvoice='{}'", originalInvoice);
+        return updateOriginalInvoiceWithPluginInvoiceItems(originalInvoice,
+                                                           false,
+                                                           callContext,
+                                                           pluginProperties,
+                                                           null,
+                                                           null,
+                                                           false,
+                                                           tenantContext,
+                                                           InvoicePluginApi::getAdditionalInvoiceItemsOnCommit);
+    }
+
+    private interface AdditionalItemsCall {
+
+        AdditionalItemsResult invoke(InvoicePluginApi invoicePlugin, Invoice invoice, Iterable<PluginProperty> pluginProperties, InvoiceContext invoiceContext);
+    }
+
+    private AdditionalInvoiceItemsResult updateOriginalInvoiceWithPluginInvoiceItems(final DefaultInvoice originalInvoice,
+                                                                                     final boolean isDryRun,
+                                                                                     final CallContext callContext,
+                                                                                     final Iterable<PluginProperty> pluginProperties,
+                                                                                     @Nullable final LocalDate targetDate,
+                                                                                     @Nullable final List<Invoice> existingInvoices,
+                                                                                     final boolean isRescheduled,
+                                                                                     final InternalTenantContext tenantContext,
+                                                                                     final AdditionalItemsCall additionalItemsCall) throws InvoiceApiException {
         final Collection<InvoicePluginApi> invoicePlugins = getInvoicePlugins(tenantContext).values();
         if (invoicePlugins.isEmpty()) {
             return new AdditionalInvoiceItemsResult(false, pluginProperties);
@@ -347,7 +388,7 @@ public class InvoicePluginDispatcher {
             // We clone the original invoice so plugins don't remove/add items
             final Invoice clonedInvoice = (Invoice) originalInvoice.clone();
             final InvoiceContext invoiceContext = new DefaultInvoiceContext(targetDate, clonedInvoice, existingInvoices, isDryRun, isRescheduled, callContext);
-            final AdditionalItemsResult res = invoicePlugin.getAdditionalInvoiceItems(clonedInvoice, isDryRun, inputPluginProperties, invoiceContext);
+            final AdditionalItemsResult res = additionalItemsCall.invoke(invoicePlugin, clonedInvoice, inputPluginProperties, invoiceContext);
 
             if (res != null) {
                 if (res.getAdditionalItems() != null &&

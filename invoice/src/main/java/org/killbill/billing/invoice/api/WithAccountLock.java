@@ -17,9 +17,21 @@
 
 package org.killbill.billing.invoice.api;
 
+import java.util.UUID;
+
 import org.killbill.billing.invoice.model.DefaultInvoice;
 
 public interface WithAccountLock {
 
     public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException;
+
+    /**
+     * Invoked after the invoice has been committed (along with any additional item returned by the plugins), while the account lock is still held.
+     * <p>
+     * Only called as part of {@link InvoiceApiHelper#dispatchToInvoicePluginsAndCommitInvoices}.
+     *
+     * @param invoiceId id of the invoice that was committed
+     */
+    public default void onInvoiceCommitted(final UUID invoiceId) throws InvoiceApiException {
+    }
 }

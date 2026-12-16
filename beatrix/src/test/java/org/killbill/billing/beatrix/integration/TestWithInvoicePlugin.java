@@ -31,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 import javax.annotation.Nullable;
@@ -50,8 +51,10 @@ import org.killbill.billing.beatrix.util.InvoiceChecker.ExpectedInvoiceItemCheck
 import org.killbill.billing.catalog.api.BillingActionPolicy;
 import org.killbill.billing.catalog.api.BillingPeriod;
 import org.killbill.billing.catalog.api.Currency;
+import org.killbill.billing.catalog.api.PlanPhaseSpecifier;
 import org.killbill.billing.catalog.api.ProductCategory;
 import org.killbill.billing.entitlement.api.DefaultEntitlement;
+import org.killbill.billing.entitlement.api.DefaultEntitlementSpecifier;
 import org.killbill.billing.entitlement.api.Entitlement;
 import org.killbill.billing.entitlement.api.Entitlement.EntitlementActionPolicy;
 import org.killbill.billing.invoice.api.DefaultInvoiceContext;
@@ -60,9 +63,11 @@ import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
+import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.model.CreditAdjInvoiceItem;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.ItemAdjInvoiceItem;
+import org.killbill.billing.invoice.model.RecurringInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
 import org.killbill.billing.invoice.notification.DefaultNextBillingDateNotifier;
 import org.killbill.billing.invoice.plugin.api.AdditionalItemsResult;
@@ -76,6 +81,7 @@ import org.killbill.billing.invoice.plugin.api.OnSuccessInvoiceResult;
 import org.killbill.billing.invoice.plugin.api.PriorInvoiceResult;
 import org.killbill.billing.osgi.api.OSGIServiceDescriptor;
 import org.killbill.billing.osgi.api.OSGIServiceRegistration;
+import org.killbill.billing.payment.api.Payment;
 import org.killbill.billing.payment.api.PluginProperty;
 import org.killbill.billing.platform.api.KillbillService.KILLBILL_SERVICES;
 import org.killbill.billing.util.UUIDs;
@@ -141,6 +147,8 @@ public class TestWithInvoicePlugin extends TestIntegrationBase {
         }
     };
 
+    private static final Function<Invoice, List<InvoiceItem>> NoCommitItems = invoice -> null;
+
     private static Function<Invoice, List<InvoiceItem>> PerSubscriptionTaxItems = new Function<Invoice, List<InvoiceItem>>() {
         @Override
         public List<InvoiceItem> apply(final Invoice invoice) {
@@ -192,6 +200,9 @@ public class TestWithInvoicePlugin extends TestIntegrationBase {
         testInvoicePluginApi.checkPluginProperties = NoCheckPluginProperties;
         testInvoicePluginApi.commit = false;
         testInvoicePluginApi.voided = false;
+        testInvoicePluginApi.commitItems = NoCommitItems;
+        testInvoicePluginApi.commitStatuses.clear();
+        testInvoicePluginApi.onFailureInvocationCalls = 0;
         isCommitVoidTest = false;
 
     }
@@ -229,6 +240,213 @@ public class TestWithInvoicePlugin extends TestIntegrationBase {
         invoiceChecker.checkInvoice(account.getId(), 1, callContext,
                                     new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), null, InvoiceItemType.EXTERNAL_CHARGE, new BigDecimal("33.80")));
 
+    }
+
+    @Test(groups = "slow", description = "See https://github.com/killbill/killbill/issues/2388")
+    public void testCommitInvoiceWithPluginCredit() throws Exception {
+        final Account account = createAccountForCommitTest();
+        final UUID invoiceId = insertDraftExternalCharge(account, new BigDecimal("33.80"));
+        testInvoicePluginApi.commitItems = creditOnCommit(BigDecimal.TEN);
+
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        invoiceUserApi.commitInvoice(invoiceId, callContext);
+        assertListenerStatus();
+
+        // The plugin sees the invoice prior to the transition
+        assertEquals(testInvoicePluginApi.commitStatuses, List.of(InvoiceStatus.DRAFT));
+        assertTrue(testInvoicePluginApi.commit);
+        assertEquals(testInvoicePluginApi.onFailureInvocationCalls, 0);
+
+        invoiceChecker.checkInvoice(account.getId(), 1, callContext,
+                                    new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), null, InvoiceItemType.EXTERNAL_CHARGE, new BigDecimal("33.80")),
+                                    new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CREDIT_ADJ, new BigDecimal("-10")));
+        checkCommittedAndPaid(account, invoiceId, new BigDecimal("23.80"));
+
+        // Already committed: the plugin isn't asked for additional items again
+        try {
+            invoiceUserApi.commitInvoice(invoiceId, callContext);
+            Assert.fail("Invoice is already committed");
+        } catch (final InvoiceApiException e) {
+            assertEquals(e.getCode(), ErrorCode.INVOICE_INVALID_STATUS.getCode());
+        }
+        assertListenerStatus();
+        assertEquals(testInvoicePluginApi.commitStatuses.size(), 1);
+        assertEquals(testInvoicePluginApi.onFailureInvocationCalls, 1);
+    }
+
+    @Test(groups = "slow", description = "See https://github.com/killbill/killbill/issues/2388")
+    public void testCommitInvoiceWithPluginCreditLargerThanBalance() throws Exception {
+        final Account account = createAccountForCommitTest();
+        final UUID invoiceId = insertDraftExternalCharge(account, new BigDecimal("33.80"));
+        testInvoicePluginApi.commitItems = creditOnCommit(new BigDecimal("50"));
+
+        // The adjustment event comes from the generated CBA item. There is nothing left to pay.
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+        invoiceUserApi.commitInvoice(invoiceId, callContext);
+        assertListenerStatus();
+
+        invoiceChecker.checkInvoice(account.getId(), 1, callContext,
+                                    new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), null, InvoiceItemType.EXTERNAL_CHARGE, new BigDecimal("33.80")),
+                                    new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CREDIT_ADJ, new BigDecimal("-50")),
+                                    new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CBA_ADJ, new BigDecimal("16.20")));
+        final Invoice invoice = invoiceUserApi.getInvoice(invoiceId, callContext);
+        assertEquals(invoice.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(invoice.getBalance().compareTo(BigDecimal.ZERO), 0);
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(new BigDecimal("16.20")), 0);
+        assertTrue(paymentApi.getAccountPayments(account.getId(), false, false, Collections.emptyList(), callContext).isEmpty());
+    }
+
+    @Test(groups = "slow", description = "See https://github.com/killbill/killbill/issues/2388")
+    public void testCommitInvoiceWithPluginUpdatingExistingCredit() throws Exception {
+        final Account account = createAccountForCommitTest();
+        final UUID invoiceId = insertDraftExternalCharge(account, new BigDecimal("33.80"));
+        invoiceUserApi.insertCredits(account.getId(), clock.getUTCToday(), List.of(new CreditAdjInvoiceItem(invoiceId, account.getId(), clock.getUTCToday(), "existing credit", BigDecimal.TEN, account.getCurrency(), null)), false, null, callContext);
+        assertListenerStatus();
+        assertEquals(invoiceUserApi.getInvoice(invoiceId, callContext).getInvoiceItems().size(), 2);
+
+        // The plugin only updates the existing credit, from -10 to -50: no new item is returned
+        testInvoicePluginApi.commitItems = invoice -> invoice.getInvoiceItems().stream()
+                                                             .filter(item -> item.getInvoiceItemType() == InvoiceItemType.CREDIT_ADJ)
+                                                             .map(item -> (InvoiceItem) new CreditAdjInvoiceItem(item.getId(), item.getCreatedDate(), item.getInvoiceId(), item.getAccountId(), item.getStartDate(), item.getDescription(), new BigDecimal("-50"), item.getCurrency(), null))
+                                                             .collect(Collectors.toList());
+
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+        invoiceUserApi.commitInvoice(invoiceId, callContext);
+        assertListenerStatus();
+
+        invoiceChecker.checkInvoice(invoiceId, callContext, List.of(
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), null, InvoiceItemType.EXTERNAL_CHARGE, new BigDecimal("33.80")),
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CREDIT_ADJ, new BigDecimal("-50")),
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CBA_ADJ, new BigDecimal("16.20"))));
+        final Invoice invoice = invoiceUserApi.getInvoice(invoiceId, callContext);
+        assertEquals(invoice.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(invoice.getBalance().compareTo(BigDecimal.ZERO), 0);
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(new BigDecimal("16.20")), 0);
+        assertTrue(paymentApi.getAccountPayments(account.getId(), false, false, Collections.emptyList(), callContext).isEmpty());
+    }
+
+    @Test(groups = "slow", description = "See https://github.com/killbill/killbill/issues/2388")
+    public void testCommitInvoiceWithPluginCreditAndExistingAccountCredit() throws Exception {
+        final Account account = createAccountForCommitTest();
+
+        // Existing account credit of 5
+        busHandler.pushExpectedEvents(NextEvent.INVOICE);
+        invoiceUserApi.insertCredits(account.getId(), clock.getUTCToday(), List.of(new CreditAdjInvoiceItem(null, account.getId(), clock.getUTCToday(), "existing credit", new BigDecimal("5"), account.getCurrency(), null)), true, null, callContext);
+        assertListenerStatus();
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(new BigDecimal("5")), 0);
+
+        final UUID invoiceId = insertDraftExternalCharge(account, new BigDecimal("33.80"));
+        testInvoicePluginApi.commitItems = creditOnCommit(BigDecimal.TEN);
+
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        invoiceUserApi.commitInvoice(invoiceId, callContext);
+        assertListenerStatus();
+
+        // Both the plugin credit and the account credit are used
+        invoiceChecker.checkInvoice(invoiceId, callContext, List.of(
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), null, InvoiceItemType.EXTERNAL_CHARGE, new BigDecimal("33.80")),
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CREDIT_ADJ, new BigDecimal("-10")),
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CBA_ADJ, new BigDecimal("-5"))));
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+        checkCommittedAndPaid(account, invoiceId, new BigDecimal("18.80"));
+    }
+
+    @Test(groups = "slow", description = "See https://github.com/killbill/killbill/issues/2388")
+    public void testCommitInvoiceWithPluginFailure() throws Exception {
+        final Account account = createAccountForCommitTest();
+        final UUID invoiceId = insertDraftExternalCharge(account, new BigDecimal("33.80"));
+
+        testInvoicePluginApi.commitItems = invoice -> {
+            throw new IllegalStateException("Expected test exception");
+        };
+        try {
+            invoiceUserApi.commitInvoice(invoiceId, callContext);
+            Assert.fail("Commit should have failed");
+        } catch (final IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Expected test exception");
+        }
+        assertListenerStatus();
+        checkStillDraft(invoiceId);
+
+        // Invalid item type
+        testInvoicePluginApi.commitItems = invoice -> List.of(new RecurringInvoiceItem(invoice.getId(), invoice.getAccountId(), UUID.randomUUID(), UUID.randomUUID(), "foo", "foo", "foo", null, clock.getUTCToday(), clock.getUTCToday().plusMonths(1), BigDecimal.TEN, BigDecimal.TEN, invoice.getCurrency()));
+        try {
+            invoiceUserApi.commitInvoice(invoiceId, callContext);
+            Assert.fail("Commit should have failed");
+        } catch (final InvoiceApiException e) {
+            assertEquals(e.getCode(), ErrorCode.INVOICE_ITEM_TYPE_INVALID.getCode());
+        }
+        assertListenerStatus();
+        checkStillDraft(invoiceId);
+        assertEquals(testInvoicePluginApi.onFailureInvocationCalls, 2);
+        assertFalse(testInvoicePluginApi.commit);
+
+        // The invoice can still be committed afterwards
+        testInvoicePluginApi.commitItems = creditOnCommit(BigDecimal.TEN);
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        invoiceUserApi.commitInvoice(invoiceId, callContext);
+        assertListenerStatus();
+        checkCommittedAndPaid(account, invoiceId, new BigDecimal("23.80"));
+    }
+
+    @Test(groups = "slow", description = "See https://github.com/killbill/killbill/issues/2388")
+    public void testCommitSubscriptionInvoiceWithPluginCredit() throws Exception {
+        final Account account = createAccountForCommitTest();
+        add_AUTO_INVOICING_DRAFT_Tag(account.getId(), ObjectType.ACCOUNT);
+
+        busHandler.pushExpectedEvents(NextEvent.CREATE, NextEvent.BLOCK);
+        final PlanPhaseSpecifier spec = new PlanPhaseSpecifier("pistol-monthly-notrial");
+        final UUID entitlementId = entitlementApi.createBaseEntitlement(account.getId(), new DefaultEntitlementSpecifier(spec), "bundleKey", null, null, false, true, Collections.emptyList(), callContext);
+        assertListenerStatus();
+
+        // No bus event for DRAFT invoices
+        Awaitility.await().atMost(10, TimeUnit.SECONDS).until(() -> !invoiceUserApi.getInvoicesByAccount(account.getId(), false, false, true, callContext).isEmpty());
+        final Invoice draftInvoice = invoiceUserApi.getInvoicesByAccount(account.getId(), false, false, true, callContext).get(0);
+        assertEquals(draftInvoice.getStatus(), InvoiceStatus.DRAFT);
+        assertNull(subscriptionApi.getSubscriptionForEntitlementId(entitlementId, false, callContext).getChargedThroughDate());
+
+        testInvoicePluginApi.commitItems = creditOnCommit(BigDecimal.TEN);
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        invoiceUserApi.commitInvoice(draftInvoice.getId(), callContext);
+        assertListenerStatus();
+
+        invoiceChecker.checkInvoice(draftInvoice.getId(), callContext, List.of(
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 5, 1), InvoiceItemType.RECURRING, new BigDecimal("19.95")),
+                new ExpectedInvoiceItemCheck(new LocalDate(2012, 4, 1), new LocalDate(2012, 4, 1), InvoiceItemType.CREDIT_ADJ, new BigDecimal("-10"))));
+        checkCommittedAndPaid(account, draftInvoice.getId(), new BigDecimal("9.95"));
+        assertEquals(subscriptionApi.getSubscriptionForEntitlementId(entitlementId, false, callContext).getChargedThroughDate(), new LocalDate(2012, 5, 1));
+    }
+
+    private Account createAccountForCommitTest() throws Exception {
+        isCommitVoidTest = true;
+        // We implicitly assume here that the account timezone is UTC
+        clock.setDay(new LocalDate(2012, 4, 1));
+        return createAccountWithNonOsgiPaymentMethod(getAccountData(1));
+    }
+
+    private UUID insertDraftExternalCharge(final Account account, final BigDecimal amount) throws InvoiceApiException {
+        final InvoiceItem charge = new ExternalChargeInvoiceItem(null, account.getId(), null, "foo", clock.getUTCToday(), null, amount, account.getCurrency(), null);
+        return invoiceUserApi.insertExternalCharges(account.getId(), clock.getUTCToday(), List.of(charge), false, null, callContext).get(0).getInvoiceId();
+    }
+
+    private Function<Invoice, List<InvoiceItem>> creditOnCommit(final BigDecimal amount) {
+        return invoice -> List.of(new CreditAdjInvoiceItem(invoice.getId(), invoice.getAccountId(), clock.getUTCToday(), "plugin credit", amount.negate(), invoice.getCurrency(), null));
+    }
+
+    private void checkCommittedAndPaid(final Account account, final UUID invoiceId, final BigDecimal expectedPayment) throws Exception {
+        final Invoice invoice = invoiceUserApi.getInvoice(invoiceId, callContext);
+        assertEquals(invoice.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(invoice.getBalance().compareTo(BigDecimal.ZERO), 0);
+
+        final List<Payment> payments = paymentApi.getAccountPayments(account.getId(), false, false, Collections.emptyList(), callContext);
+        assertEquals(payments.size(), 1);
+        assertEquals(payments.get(0).getPurchasedAmount().compareTo(expectedPayment), 0);
+    }
+
+    private void checkStillDraft(final UUID invoiceId) throws InvoiceApiException {
+        final Invoice invoice = invoiceUserApi.getInvoice(invoiceId, callContext);
+        assertEquals(invoice.getStatus(), InvoiceStatus.DRAFT);
+        assertEquals(invoice.getInvoiceItems().size(), 1);
     }
 
     @Test(groups = "slow")
@@ -1287,6 +1505,11 @@ public class TestWithInvoicePlugin extends TestIntegrationBase {
 
         boolean voided = false;
 
+        int onFailureInvocationCalls = 0;
+        // Status of the invoice, as seen by the plugin, for each getAdditionalInvoiceItemsOnCommit call
+        final List<InvoiceStatus> commitStatuses = new ArrayList<>();
+        Function<Invoice, List<InvoiceItem>> commitItems = NoCommitItems;
+
         Function<Invoice, List<InvoiceItem>> taxItems = NoTaxItems;
         Function<Invoice, InvoiceGroupingResult> grpResult = NullInvoiceGroupingResult;
 
@@ -1371,6 +1594,26 @@ public class TestWithInvoicePlugin extends TestIntegrationBase {
         }
 
         @Override
+        public AdditionalItemsResult getAdditionalInvoiceItemsOnCommit(final Invoice invoice, final Iterable<PluginProperty> pluginProperties, final InvoiceContext invoiceContext) {
+            assertEquals(findPluginPropertyValue("INVOICE_OPERATION", pluginProperties), "commit");
+            assertEquals(invoiceContext.getInvoice().getId(), invoice.getId());
+            commitStatuses.add(invoice.getStatus());
+
+            final List<InvoiceItem> res = commitItems.apply(invoice);
+            return new AdditionalItemsResult() {
+                @Override
+                public List<InvoiceItem> getAdditionalItems() {
+                    return res;
+                }
+
+                @Override
+                public Iterable<PluginProperty> getAdjustedPluginProperties() {
+                    return null;
+                }
+            };
+        }
+
+        @Override
         public InvoiceGroupingResult getInvoiceGrouping(final Invoice invoice, final boolean dryRun, final Iterable<PluginProperty> pluginProperties, final InvoiceContext context) {
             assertTrue(checkPluginProperties.apply(pluginProperties));
 
@@ -1397,6 +1640,7 @@ public class TestWithInvoicePlugin extends TestIntegrationBase {
 
         @Override
         public OnFailureInvoiceResult onFailureCall(final InvoiceContext invoiceContext, final Iterable<PluginProperty> pluginProperties) {
+            onFailureInvocationCalls++;
             assertTrue(checkPluginProperties.apply(pluginProperties));
 
             return null;
