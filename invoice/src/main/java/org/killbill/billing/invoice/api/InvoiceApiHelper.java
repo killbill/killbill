@@ -223,11 +223,19 @@ public class InvoiceApiHelper {
             return Collections.emptyList();
         }
 
+        // Load the existing items once, instead of having the dao retrieve them one by one. This needs to happen after the plugin calls, as
+        // the status could have changed in the meantime (parent invoices are automatically committed without holding the account lock).
+        final Invoice existingInvoice = new DefaultInvoice(dao.getById(draftInvoice.getId(), internalCallContext));
+        if (existingInvoice.getStatus() != InvoiceStatus.DRAFT) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_INVALID_STATUS, InvoiceStatus.COMMITTED, draftInvoice.getId(), existingInvoice.getStatus());
+        }
+        final ExistingInvoiceMetadata existingInvoiceMetadata = new ExistingInvoiceMetadata(List.of(existingInvoice));
+
         // The status change, the new items, the CBA logic and the invoice creation event must be part of the same transaction
         final InvoiceModelDao invoiceModelDao = new InvoiceModelDao(draftInvoice);
         invoiceModelDao.setStatus(InvoiceStatus.COMMITTED);
         invoiceModelDao.addInvoiceItems(toInvoiceItemModelDao(draftInvoice.getInvoiceItems()));
-        return dao.createInvoices(List.of(invoiceModelDao), null, Collections.emptySet(), null, null, true, internalCallContext);
+        return dao.createInvoices(List.of(invoiceModelDao), null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
     }
 
     /**

@@ -550,6 +550,10 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                                    (invoiceItemModelDao.getAmount().compareTo(existingInvoiceItem.getAmount()) != 0)) {
                             if (checkAgainstExistingInvoiceItemState(existingInvoiceItem, invoiceItemModelDao)) {
                                 transInvoiceItemSqlDao.updateItemFields(invoiceItemModelDao.getId().toString(), invoiceItemModelDao.getAmount(), invoiceItemModelDao.getRate(), invoiceItemModelDao.getDescription(), invoiceItemModelDao.getQuantity(), invoiceItemModelDao.getItemDetails(), context);
+                                // The balance of the invoice being committed has changed: it needs to go through the CBA logic, even if there is no new item
+                                if (committedReusedInvoiceId.contains(invoiceItemModelDao.getInvoiceId())) {
+                                    allInvoiceIds.add(invoiceItemModelDao.getInvoiceId());
+                                }
                             }
                         }
                     }
