@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -107,7 +108,9 @@ public class ImmutableInvoiceCreationService {
      * <p>
      * With a correction descriptor, {@code invoices} must be exactly the correction invoice it identifies, created by this call (the
      * corrected invoices are not written to); the correction event is posted after the creation event and before the adjustment events,
-     * which are tagged with the correction invoice id, as at f31559f8e2.
+     * which are tagged with the correction invoice id, as at f31559f8e2. Every item write of a correction call is checked against the
+     * persisted item (see {@code assertCorrectionItemWrite}), and the correction's creation event amount and credit are computed from
+     * its own new items only.
      * <p>
      * Replaces the #2332 mode overload of {@link DefaultInvoiceDao}'s {@code createInvoices(...)} with {@code immutableMode=true}
      * (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L450-L468">checkpoint</a>) and its correction-descriptor overload
@@ -187,7 +190,7 @@ public class ImmutableInvoiceCreationService {
                 final InvoiceModelDao refundedInvoice = invoiceRefundDao.getRefundedInvoiceFromTransaction(entitySqlDaoWrapperFactory, recordedRefund, invoiceCustomFields, invoicesTags, context);
                 Preconditions.checkState(correctionDescriptor.getOriginalInvoiceIds().equals(List.of(refundedInvoice.getId())),
                                          "Correction " + correctionDescriptor + " does not correct the refunded invoice " + refundedInvoice.getId());
-                assertCorrectionAdjustsItems(correctionInvoice, recordedRefund.getInvoiceItemIdsWithAmounts().keySet());
+                assertCorrectionMatchesRefundAllocations(correctionInvoice, recordedRefund.getInvoiceItemIdsWithAmounts());
                 persistFromTransaction(entitySqlDaoWrapperFactory, List.of(correctionInvoice), correctionDescriptor, null, Collections.emptySet(), null, null, false,
                                        invoiceCustomFields, invoicesTags, context);
             }
@@ -250,6 +253,8 @@ public class ImmutableInvoiceCreationService {
 
         final InvoiceBatch batch = new InvoiceBatch(entitySqlDaoWrapperFactory, invoices, existingInvoiceMetadataOrNull);
         final Map<UUID, InvoiceModelDao> invoicesBeforeWrite = getInvoicesReferencedFromItems(entitySqlDaoWrapperFactory, invoices, context);
+        // The correction invoice as written by this call (its own new items only); null without a correction
+        InvoiceModelDao writtenCorrectionInvoice = null;
 
         for (final InvoiceModelDao invoiceModelDao : invoices) {
             invoiceBatchWriter.writeInvoice(entitySqlDaoWrapperFactory, batch, invoiceModelDao, billingEvents, context);
@@ -259,15 +264,32 @@ public class ImmutableInvoiceCreationService {
                 final WriteKind writeKind = invoiceBatchWriter.classifyItem(batch, item, context);
                 if (writeKind != null) {
                     ImmutabilityGuard.assertWritable(invoicesBeforeWrite.get(item.getInvoiceId()), writeKind, true);
+                }
+                if (correctionInvoiceId != null) {
+                    assertCorrectionItemWrite(entitySqlDaoWrapperFactory, invoicesBeforeWrite, correctionInvoiceId, item, writeKind, context);
+                } else if (writeKind == WriteKind.UPDATE_ITEM_AMOUNT) {
+                    final InvoiceItemModelDao persistedItem = getPersistedItem(entitySqlDaoWrapperFactory, item, context);
+                    if (persistedItem != null) {
+                        assertPersistedOwnerWritable(entitySqlDaoWrapperFactory, invoicesBeforeWrite, persistedItem, item, writeKind, context);
+                    }
+                    // Otherwise nothing is persisted under that id: the update by id writes nothing
+                }
+                if (writeKind != null) {
                     invoiceBatchWriter.writeItem(entitySqlDaoWrapperFactory, batch, item, writeKind, context);
                 }
+            }
+
+            final boolean isCorrectionInvoice = invoiceModelDao.getId().equals(correctionInvoiceId);
+            if (isCorrectionInvoice) {
+                writtenCorrectionInvoice = withOwnNewItems(invoiceModelDao, batch);
             }
 
             final boolean wasInvoiceCreatedOrCommitted = batch.wasCreatedOrCommitted(invoiceModelDao.getId());
             if (InvoiceStatus.COMMITTED.equals(invoiceModelDao.getStatus())) {
                 if (wasInvoiceCreatedOrCommitted) {
-                    final boolean isCorrectionInvoice = invoiceModelDao.getId().equals(correctionInvoiceId);
-                    invoiceEventNotifier.notifyBusOfInvoiceCreation(entitySqlDaoWrapperFactory, invoiceModelDao, isCorrectionInvoice ? Boolean.TRUE : null, context);
+                    // The amount of the correction's creation event is that of its own new items, not of other invoices' items it carries
+                    invoiceEventNotifier.notifyBusOfInvoiceCreation(entitySqlDaoWrapperFactory, isCorrectionInvoice ? writtenCorrectionInvoice : invoiceModelDao,
+                                                                    isCorrectionInvoice ? Boolean.TRUE : null, context);
                 } else if (batch.hasNewItems(invoiceModelDao.getId())) {
                     batch.markAdjustedCommitted(invoiceModelDao.getId());
                 }
@@ -293,9 +315,12 @@ public class ImmutableInvoiceCreationService {
         final CBALogicWrapper cbaWrapper = new CBALogicWrapper(cbaDao, invoiceEventNotifier, batch.getAccountId(), invoiceCustomFields, invoicesTags, context, entitySqlDaoWrapperFactory);
         final Set<UUID> adjustedInvoiceIds;
         if (batch.onlyCreatedInvoicesHaveNewItems()) {
-            // Optimized path where we don't need to refresh invoices
-            adjustedInvoiceIds = cbaWrapper.runCBALogic(batch.getAdjustedCommittedInvoiceIds(), batch.getCreatedInvoiceIds(), batch.getCreatedInputInvoices());
+            // Optimized path where we don't need to refresh invoices. With a correction, the correction invoice is the only input
+            // invoice (createInvoices, createRefundWithCorrection): its credit is computed from its own new items only.
+            final List<InvoiceModelDao> createdInvoices = writtenCorrectionInvoice != null ? List.of(writtenCorrectionInvoice) : batch.getCreatedInputInvoices();
+            adjustedInvoiceIds = cbaWrapper.runCBALogic(batch.getAdjustedCommittedInvoiceIds(), batch.getCreatedInvoiceIds(), createdInvoices);
         } else {
+            // Invoices reloaded after the insertion: each one with its own persisted items
             adjustedInvoiceIds = cbaWrapper.runCBALogic(batch.getAdjustedCommittedInvoiceIds(), batch.getCreatedInvoiceIds(), batch.getInvoiceIdsWithNewItems());
         }
         // The adjustments resulting from a correction reference it
@@ -329,17 +354,140 @@ public class ImmutableInvoiceCreationService {
         return invoicesBeforeWrite;
     }
 
+    @Nullable
+    private static InvoiceItemModelDao getPersistedItem(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
+                                                        final InvoiceItemModelDao item,
+                                                        final InternalCallContext context) {
+        return entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class).getById(item.getId().toString(), context);
+    }
+
     /**
-     * Every refunded item is adjusted (linked) by the correction invoice. Moved unchanged from the #2332 {@link DefaultInvoiceDao}
-     * method {@code assertCorrectionAdjustsItems(...)} (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1050-L1058">checkpoint</a>), which was removed.
+     * An existing row is written by item id ({@code InvoiceItemSqlDao#updateItemFields}), whatever invoice id the item carries: the
+     * invoice that persistently owns the item is checked, in its state before the writes of this transaction, and must be the supplied one.
+     * The item loop only writes the invoices referenced from the items, all in {@code invoicesBeforeWrite}: any other owner is read as is.
+     * A COMMITTED owner is refused first (INVOICE_ALREADY_COMMITTED), then an owner other than the supplied invoice
+     * (INVOICE_INVALID_FOR_INVOICE_ITEM_ADJUSTMENT, as for an adjustment of an item of another invoice).
      */
-    private static void assertCorrectionAdjustsItems(final InvoiceModelDao correctionInvoice, final Set<UUID> adjustedItemIds) {
-        final Set<UUID> linkedItemIds = correctionInvoice.getInvoiceItems()
-                                                         .stream()
-                                                         .filter(item -> item.getType() == InvoiceItemType.ITEM_ADJ)
-                                                         .map(InvoiceItemModelDao::getLinkedItemId)
-                                                         .collect(Collectors.toSet());
-        Preconditions.checkState(linkedItemIds.containsAll(adjustedItemIds),
-                                 "Correction " + correctionInvoice.getId() + " does not adjust all the refunded items " + adjustedItemIds);
+    private static void assertPersistedOwnerWritable(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
+                                                     final Map<UUID, InvoiceModelDao> invoicesBeforeWrite,
+                                                     final InvoiceItemModelDao persistedItem,
+                                                     final InvoiceItemModelDao item,
+                                                     @Nullable final WriteKind writeKind,
+                                                     final InternalCallContext context) throws InvoiceApiException {
+        final UUID ownerId = persistedItem.getInvoiceId();
+        final InvoiceModelDao ownerBeforeWrite = invoicesBeforeWrite.containsKey(ownerId) ?
+                                                 invoicesBeforeWrite.get(ownerId) :
+                                                 entitySqlDaoWrapperFactory.become(InvoiceSqlDao.class).getById(ownerId.toString(), context);
+        ImmutabilityGuard.assertWritable(ownerBeforeWrite, writeKind, true);
+
+        if (!ownerId.equals(item.getInvoiceId())) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_INVALID_FOR_INVOICE_ITEM_ADJUSTMENT, item.getId(), item.getInvoiceId());
+        }
+    }
+
+    /**
+     * Correction calls only: the database write of an item must be the one that was validated, whatever type and invoice the (plugin
+     * supplied) item claims. Called after the supplied target guard, so the error precedence is: COMMITTED supplied target, then COMMITTED
+     * persisted owner (INVOICE_ALREADY_COMMITTED), then writable owner mismatch (INVOICE_INVALID_FOR_INVOICE_ITEM_ADJUSTMENT), then
+     * identity (INVOICE_PLUGIN_API_ABORTED).
+     * <ul>
+     * <li>Every ITEM_ADJ is a requested adjustment (the callers rejected any other one before persistence, ExpectedAdjustments): it must
+     * be a new row of the correction invoice, never skipped nor written over an existing row. A refund correction compares these items
+     * with the refund allocations, so they are the effective adjustments.</li>
+     * <li>An update of an existing row keeps its stored type, linked item, account and currency: e.g. a TAX reusing the id of a DRAFT
+     * ITEM_ADJ would otherwise rewrite the amount of that adjustment. Updates of a matching DRAFT item stay allowed.</li>
+     * <li>An addition under the id of an existing row is refused (no upsert): this happens when the existing items were not preloaded.</li>
+     * <li>An unchanged existing row (nothing written) claiming the correction invoice is owned by another invoice (the correction is new):
+     * the owner check refuses it, otherwise the item (e.g. a tax reversal) would be silently missing from the correction.</li>
+     * </ul>
+     */
+    private static void assertCorrectionItemWrite(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
+                                                  final Map<UUID, InvoiceModelDao> invoicesBeforeWrite,
+                                                  final UUID correctionInvoiceId,
+                                                  final InvoiceItemModelDao item,
+                                                  @Nullable final WriteKind writeKind,
+                                                  final InternalCallContext context) throws InvoiceApiException {
+        if (item.getType() == InvoiceItemType.ITEM_ADJ) {
+            Preconditions.checkState(writeKind == WriteKind.ADD_ITEM &&
+                                     correctionInvoiceId.equals(item.getInvoiceId()) &&
+                                     getPersistedItem(entitySqlDaoWrapperFactory, item, context) == null,
+                                     "Item adjustment %s of correction invoice %s is not a new item of that invoice", item.getId(), correctionInvoiceId);
+            return;
+        }
+        if (writeKind == null && !correctionInvoiceId.equals(item.getInvoiceId())) {
+            // Nothing is written
+            return;
+        }
+
+        final InvoiceItemModelDao persistedItem = getPersistedItem(entitySqlDaoWrapperFactory, item, context);
+        if (persistedItem == null) {
+            return;
+        }
+        // Also for an unchanged item claiming the correction invoice: it would be skipped although it is not on it
+        assertPersistedOwnerWritable(entitySqlDaoWrapperFactory, invoicesBeforeWrite, persistedItem, item, writeKind, context);
+        if (writeKind == null) {
+            return;
+        }
+        if (writeKind == WriteKind.ADD_ITEM) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_PLUGIN_API_ABORTED,
+                                          "item " + item.getId() + " added to invoice " + item.getInvoiceId() + " already exists");
+        }
+        if (persistedItem.getType() != item.getType() ||
+            !Objects.equals(persistedItem.getLinkedItemId(), item.getLinkedItemId()) ||
+            !Objects.equals(persistedItem.getAccountId(), item.getAccountId()) ||
+            persistedItem.getCurrency() != item.getCurrency()) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_PLUGIN_API_ABORTED,
+                                          "item " + item.getId() + " does not match the existing item of invoice " + item.getInvoiceId());
+        }
+    }
+
+    /**
+     * The correction invoice with only its own items queued for insertion by this call: neither items of other invoices it carries (e.g. a
+     * plugin update of a DRAFT invoice) nor unchanged or updated items count in its creation event amount and its credit. The input
+     * invoice is not modified (the CBA logic adds its CBA item to the invoice it is given).
+     */
+    private static InvoiceModelDao withOwnNewItems(final InvoiceModelDao invoice, final InvoiceBatch batch) {
+        final InvoiceModelDao written = new InvoiceModelDao(invoice.getId(), invoice.getCreatedDate(), invoice.getAccountId(), invoice.getInvoiceNumber(),
+                                                            invoice.getInvoiceDate(), invoice.getTargetDate(), invoice.getCurrency(), invoice.isMigrated(),
+                                                            invoice.getStatus(), invoice.isParentInvoice());
+        written.setGrpId(invoice.getGrpId());
+        written.setIsWrittenOff(invoice.isWrittenOff());
+        written.addPayments(invoice.getInvoicePayments());
+        written.addParentInvoice(invoice.getParentInvoice());
+        written.addInvoiceItems(batch.getInvoiceItemsToCreate().stream()
+                                     .filter(item -> invoice.getId().equals(item.getInvoiceId()))
+                                     .collect(Collectors.toList()));
+        return written;
+    }
+
+    /**
+     * Before persistence, in the refund transaction: the ITEM_ADJ of the correction invoice are exactly the refund allocations validated
+     * in this transaction, one per refunded item, on the correction invoice, in its currency, for the negated allocated amount (compared
+     * with {@code compareTo}). The plugins could not change them (ExpectedAdjustments), so a difference is an internal inconsistency.
+     * Other item types (e.g. TAX) are not checked here. Replaces the #2332 {@link DefaultInvoiceDao} check {@code assertCorrectionAdjustsItems(...)}
+     * (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1050-L1058">checkpoint</a>), which only required every refunded item to be linked.
+     *
+     * @param allocations validated positive amounts, keyed by the id of the refunded item
+     */
+    private static void assertCorrectionMatchesRefundAllocations(final InvoiceModelDao correctionInvoice, @Nullable final Map<UUID, BigDecimal> allocations) {
+        final Map<UUID, BigDecimal> adjustedAmounts = new HashMap<>();
+        boolean matches = allocations != null;
+        for (final InvoiceItemModelDao item : correctionInvoice.getInvoiceItems()) {
+            if (!matches) {
+                break;
+            }
+            if (item.getType() != InvoiceItemType.ITEM_ADJ) {
+                continue;
+            }
+            final BigDecimal allocated = item.getLinkedItemId() == null ? null : allocations.get(item.getLinkedItemId());
+            matches = allocated != null &&
+                      item.getAmount() != null &&
+                      adjustedAmounts.put(item.getLinkedItemId(), item.getAmount()) == null &&
+                      correctionInvoice.getId().equals(item.getInvoiceId()) &&
+                      correctionInvoice.getCurrency() == item.getCurrency() &&
+                      allocated.negate().compareTo(item.getAmount()) == 0;
+        }
+        Preconditions.checkState(matches && adjustedAmounts.keySet().equals(allocations.keySet()),
+                                 "Item adjustments of correction invoice %s do not match the refund allocations validated for the refunded items", correctionInvoice.getId());
     }
 }

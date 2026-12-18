@@ -122,7 +122,12 @@ public class InvoiceApiHelper {
                                      "A correction invoice is only persisted (insertItems) in immutable mode: " + correctionDescriptor);
 
             if (insertItems) {
+                // Copied before the plugins see the prepared correction invoice
+                final ExpectedAdjustments expectedAdjustments = correctionDescriptor != null ? ExpectedAdjustments.of(invoicesForPlugins) : null;
                 final List<InvoiceModelDao> invoiceModelDaos = pluginExecution.updateInvoices(invoicesForPlugins, immutableMode);
+                if (expectedAdjustments != null) {
+                    expectedAdjustments.assertUnchangedByPlugins(invoiceModelDaos);
+                }
                 final ExistingInvoiceMetadata existingInvoiceMetadata = loadExistingInvoiceMetadata(invoicesForPlugins, internalCallContext);
 
                 final List<InvoiceItemModelDao> createdInvoiceItems = createInvoices(invoiceModelDaos, correctionDescriptor, existingInvoiceMetadata, immutableMode, internalCallContext);

@@ -84,7 +84,7 @@ public class TestImmutabilityGuard extends InvoiceTestSuiteWithEmbeddedDB {
         final InvoiceModelDao committed = createInvoice(InvoiceStatus.COMMITTED, new BigDecimal("10.00"));
 
         try {
-            invoiceDao.createInvoices(List.of(containerWithNewCharge(committed, InvoiceStatus.COMMITTED)), null, Collections.emptySet(), null, null, false, IMMUTABLE, context);
+            immutableInvoiceCreationService.createInvoices(List.of(containerWithNewCharge(committed, InvoiceStatus.COMMITTED)), null, null, Collections.emptySet(), null, null, false, context);
             Assert.fail("Expected the guard to refuse the new item");
         } catch (final InvoiceApiException e) {
             Assert.assertEquals(e.getCode(), ErrorCode.INVOICE_ALREADY_COMMITTED.getCode());
@@ -106,7 +106,7 @@ public class TestImmutabilityGuard extends InvoiceTestSuiteWithEmbeddedDB {
         shellModel.addInvoiceItem(new InvoiceItemModelDao(newCharge(committed.getId(), new BigDecimal("1.00"))));
 
         try {
-            invoiceDao.createInvoices(List.of(shellModel), null, Collections.emptySet(), null, null, false, IMMUTABLE, context);
+            immutableInvoiceCreationService.createInvoices(List.of(shellModel), null, null, Collections.emptySet(), null, null, false, context);
             Assert.fail("Expected the guard to refuse the new item");
         } catch (final InvoiceApiException e) {
             Assert.assertEquals(e.getCode(), ErrorCode.INVOICE_ALREADY_COMMITTED.getCode());
@@ -118,11 +118,11 @@ public class TestImmutabilityGuard extends InvoiceTestSuiteWithEmbeddedDB {
     public void testDraftInvoiceCanReceiveItemsAndBeCommitted() throws Exception {
         final InvoiceModelDao draft = createInvoice(InvoiceStatus.DRAFT, new BigDecimal("10.00"));
 
-        invoiceDao.createInvoices(List.of(containerWithNewCharge(draft, InvoiceStatus.DRAFT)), null, Collections.emptySet(), null, null, false, IMMUTABLE, context);
+        immutableInvoiceCreationService.createInvoices(List.of(containerWithNewCharge(draft, InvoiceStatus.DRAFT)), null, null, Collections.emptySet(), null, null, false, context);
         Assert.assertEquals(invoiceDao.getById(draft.getId(), context).getInvoiceItems().size(), 2);
 
         // DRAFT -> COMMITTED transition carrying a new item: the invoice is not COMMITTED on disk yet
-        invoiceDao.createInvoices(List.of(containerWithNewCharge(draft, InvoiceStatus.COMMITTED)), null, Collections.emptySet(), null, null, false, IMMUTABLE, context);
+        immutableInvoiceCreationService.createInvoices(List.of(containerWithNewCharge(draft, InvoiceStatus.COMMITTED)), null, null, Collections.emptySet(), null, null, false, context);
         final InvoiceModelDao committed = invoiceDao.getById(draft.getId(), context);
         Assert.assertEquals(committed.getStatus(), InvoiceStatus.COMMITTED);
         Assert.assertEquals(committed.getInvoiceItems().size(), 3);
@@ -142,7 +142,7 @@ public class TestImmutabilityGuard extends InvoiceTestSuiteWithEmbeddedDB {
         final DefaultInvoice creditInvoice = new DefaultInvoice(account.getId(), today, today, Currency.USD, InvoiceStatus.COMMITTED);
         final InvoiceModelDao creditModel = new InvoiceModelDao(creditInvoice);
         creditModel.addInvoiceItem(new InvoiceItemModelDao(new CreditAdjInvoiceItem(creditInvoice.getId(), account.getId(), today, "credit", new BigDecimal("-4.00"), Currency.USD, null)));
-        invoiceDao.createInvoices(List.of(creditModel), null, Collections.emptySet(), null, null, false, IMMUTABLE, context);
+        immutableInvoiceCreationService.createInvoices(List.of(creditModel), null, null, Collections.emptySet(), null, null, false, context);
 
         final InvoiceModelDao after = invoiceDao.getById(committed.getId(), context);
         Assert.assertEquals(after.getInvoiceItems().stream().filter(i -> i.getType() == InvoiceItemType.CBA_ADJ).count(), 1);
@@ -176,13 +176,13 @@ public class TestImmutabilityGuard extends InvoiceTestSuiteWithEmbeddedDB {
         final ExternalChargeInvoiceItem charge = newCharge(committed.getId(), new BigDecimal("5.00"));
         final InvoiceModelDao withCharge = new InvoiceModelDao(new DefaultInvoice(committed.getId(), account.getId(), null, today, today, Currency.USD, false, InvoiceStatus.COMMITTED));
         withCharge.addInvoiceItem(new InvoiceItemModelDao(charge));
-        invoiceDao.createInvoices(List.of(withCharge), null, Collections.emptySet(), null, null, false, LEGACY, context);
+        invoiceDao.createInvoices(List.of(withCharge), null, Collections.emptySet(), null, null, false, context);
 
         final InvoiceModelDao modified = new InvoiceModelDao(new DefaultInvoice(committed.getId(), account.getId(), null, today, today, Currency.USD, false, InvoiceStatus.COMMITTED));
         modified.addInvoiceItem(new InvoiceItemModelDao(new ExternalChargeInvoiceItem(charge.getId(), clock.getUTCNow(), committed.getId(), account.getId(), null, "charge", today, null, new BigDecimal("2.00"), Currency.USD, null)));
 
         try {
-            invoiceDao.createInvoices(List.of(modified), null, Collections.emptySet(), null, null, false, IMMUTABLE, context);
+            immutableInvoiceCreationService.createInvoices(List.of(modified), null, null, Collections.emptySet(), null, null, false, context);
             Assert.fail("Expected the guard to refuse the amount change");
         } catch (final InvoiceApiException e) {
             Assert.assertEquals(e.getCode(), ErrorCode.INVOICE_ALREADY_COMMITTED.getCode());
@@ -190,7 +190,7 @@ public class TestImmutabilityGuard extends InvoiceTestSuiteWithEmbeddedDB {
         Assert.assertEquals(invoiceUtil.getInvoiceItemById(charge.getId(), context).getAmount().compareTo(new BigDecimal("5.00")), 0);
 
         // Flag-off behavior is unchanged: the same write is accepted
-        invoiceDao.createInvoices(List.of(modified), null, Collections.emptySet(), null, null, false, LEGACY, context);
+        invoiceDao.createInvoices(List.of(modified), null, Collections.emptySet(), null, null, false, context);
         Assert.assertEquals(invoiceUtil.getInvoiceItemById(charge.getId(), context).getAmount().compareTo(new BigDecimal("2.00")), 0);
     }
 
@@ -272,7 +272,11 @@ public class TestImmutabilityGuard extends InvoiceTestSuiteWithEmbeddedDB {
                                                                    today.minusMonths(1), today, amount, amount, Currency.USD);
         model.addInvoiceItem(new InvoiceItemModelDao(item));
         try {
-            invoiceDao.createInvoices(List.of(model), null, Collections.emptySet(), null, null, false, immutableMode, context);
+            if (immutableMode) {
+                immutableInvoiceCreationService.createInvoices(List.of(model), null, null, Collections.emptySet(), null, null, false, context);
+            } else {
+                invoiceDao.createInvoices(List.of(model), null, Collections.emptySet(), null, null, false, context);
+            }
         } catch (final InvoiceApiException e) {
             throw new IllegalStateException(e);
         }

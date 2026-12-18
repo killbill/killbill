@@ -17,6 +17,7 @@
 
 package org.killbill.billing.invoice.dao;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -74,7 +75,7 @@ public class InvoiceBatchWriter {
                       final InvoiceBatch batch,
                       final InvoiceModelDao invoiceModelDao,
                       @Nullable final BillingEventSet billingEvents,
-                      final InternalCallContext context) throws CustomFieldApiException {
+                      final InternalCallContext context) throws CustomFieldApiException, IOException {
         final boolean isNotShellInvoice = batch.matchReferencedInvoice(invoiceModelDao.getId());
 
         final InvoiceModelDao invoiceOnDisk = batch.getExistingInvoiceMetadata().getExistingInvoice(invoiceModelDao.getId(), context);

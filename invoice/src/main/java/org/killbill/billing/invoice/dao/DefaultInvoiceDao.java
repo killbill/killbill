@@ -703,7 +703,7 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                                                       final boolean immutableMode,
                                                       final List<CustomField> invoiceCustomFields,
                                                       final List<Tag> invoicesTags,
-                                                      final InternalCallContext context) throws InvoiceApiException {
+                                                      final InternalCallContext context) throws InvoiceApiException, EntityPersistenceException {
         // Retrieve invoice after the Refund
         final InvoiceModelDao invoice = invoiceRefundDao.getRefundedInvoiceFromTransaction(entitySqlDaoWrapperFactory, recordedRefund, invoiceCustomFields, invoicesTags, context);
 

@@ -171,6 +171,7 @@ public class RefundCorrectionRecorder {
                         builtAdjustments.put(item.getLinkedItemId(), item.getAmount().negate());
                     }
                 }
+                final ExpectedAdjustments expectedAdjustments = ExpectedAdjustments.of(invoicesForPlugins);
 
                 final List<InvoiceModelDao> dispatchedInvoices = pluginExecution.updateInvoices(invoicesForPlugins, true);
 
@@ -187,6 +188,7 @@ public class RefundCorrectionRecorder {
                     final CorrectionDescriptor correctionDescriptor = correction.getDescriptor();
                     Preconditions.checkState(dispatchedInvoices.size() == 1 && dispatchedInvoices.get(0).getId().equals(correctionDescriptor.getCorrectionInvoiceId()),
                                              "Expected the correction invoice only: " + dispatchedInvoices);
+                    expectedAdjustments.assertUnchangedByPlugins(dispatchedInvoices);
                     refund = immutableInvoiceCreationService.createRefundWithCorrection(request.getPaymentId(), request.getPaymentAttemptId(), request.getAmount(), builtAdjustments,
                                                                                         request.getTransactionExternalKey(), request.getStatus(),
                                                                                         dispatchedInvoices.get(0), correctionDescriptor, internalCallContext);
