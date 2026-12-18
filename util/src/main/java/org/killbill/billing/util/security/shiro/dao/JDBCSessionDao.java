@@ -20,6 +20,7 @@ package org.killbill.billing.util.security.shiro.dao;
 
 import java.io.IOException;
 import java.io.Serializable;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
@@ -34,7 +35,7 @@ import org.killbill.billing.util.UUIDs;
 import org.killbill.billing.util.entity.dao.DBRouter;
 import org.killbill.commons.utils.annotation.VisibleForTesting;
 import org.killbill.commons.utils.cache.Cache;
-import org.killbill.commons.utils.cache.DefaultCache;
+import org.killbill.commons.utils.cache.CacheBuilder;
 import org.skife.jdbi.v2.IDBI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +52,10 @@ public class JDBCSessionDao extends CachingSessionDAO {
     private final DBRouter<JDBCSessionSqlDao> dbRouter;
 
     @VisibleForTesting
-    final Cache<Serializable, Boolean> noUpdateSessionsCache = new DefaultCache<>(CACHE_MAX_SIZE, CACHE_TIMEOUT_IN_SECONDS, DefaultCache.noCacheLoader());
+    final Cache<Serializable, Boolean> noUpdateSessionsCache = CacheBuilder.<Serializable, Boolean>newBuilder()
+                                                                           .maximumSize(CACHE_MAX_SIZE)
+                                                                           .expireAfterWrite(Duration.ofSeconds(CACHE_TIMEOUT_IN_SECONDS))
+                                                                           .build();
 
     @Inject
     public JDBCSessionDao(final IDBI dbi, @Named(MAIN_RO_IDBI_NAMED) final IDBI roDbi) {
