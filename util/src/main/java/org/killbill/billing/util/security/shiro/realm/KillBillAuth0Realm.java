@@ -62,7 +62,7 @@ import org.killbill.commons.utils.Strings;
 import org.killbill.commons.utils.annotation.VisibleForTesting;
 import org.killbill.billing.util.config.definition.SecurityConfig;
 import org.killbill.commons.utils.cache.Cache;
-import org.killbill.commons.utils.cache.DefaultCache;
+import org.killbill.commons.utils.cache.CacheBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -110,7 +110,10 @@ public class KillBillAuth0Realm extends AuthorizingRealm {
         if (securityConfig.getShiroAuth0Issuer() != null) {
             jwtParserBuilder.requireIssuer(securityConfig.getShiroAuth0Issuer());
         }
-        this.keys = new DefaultCache<>(CACHE_MAXIMUM_SIZE, CACHE_TIMEOUT_MINUTES * 60, this::loadPublicKey);
+        this.keys = CacheBuilder.<String, PublicKey>newBuilder()
+                                .maximumSize(CACHE_MAXIMUM_SIZE)
+                                .expireAfterWrite(Duration.ofMinutes(CACHE_TIMEOUT_MINUTES))
+                                .build(this::loadPublicKey);
         this.jwtParser = jwtParserBuilder
                              .setClock(new Clock() {
                                  @Override

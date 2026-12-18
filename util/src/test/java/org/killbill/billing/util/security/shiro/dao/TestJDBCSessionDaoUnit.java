@@ -57,4 +57,19 @@ public class TestJDBCSessionDaoUnit extends UtilTestSuiteNoDB {
         Assert.assertTrue(jdbcSessionDao.shouldUpdateSession(b));
         Assert.assertFalse(jdbcSessionDao.shouldUpdateSession(c));
     }
+
+    @Test(groups = "fast")
+    public void testDisableAndEnableUpdatesForSession() {
+        final JDBCSessionDao jdbcSessionDao = createJdbcSessionDao();
+        Mockito.doNothing().when(jdbcSessionDao).doUpdate(Mockito.any(Session.class));
+
+        final Session session = createSession("D");
+        Assert.assertTrue(jdbcSessionDao.shouldUpdateSession(session));
+
+        jdbcSessionDao.disableUpdatesForSession(session);
+        Assert.assertFalse(jdbcSessionDao.shouldUpdateSession(session));
+
+        jdbcSessionDao.enableUpdatesForSession(session);
+        Assert.assertTrue(jdbcSessionDao.shouldUpdateSession(session));
+    }
 }
