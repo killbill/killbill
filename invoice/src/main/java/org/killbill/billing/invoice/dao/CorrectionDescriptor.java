@@ -22,21 +22,19 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Explicit identity of a correction invoice and of the invoices it corrects, with the immutable mode captured by the caller.
+ * Explicit identity of a correction invoice and of the invoices it corrects.
  */
 public final class CorrectionDescriptor {
 
     private final UUID correctionInvoiceId;
     private final List<UUID> originalInvoiceIds;
-    private final boolean immutableMode;
 
-    public CorrectionDescriptor(final UUID correctionInvoiceId, final List<UUID> originalInvoiceIds, final boolean immutableMode) {
+    public CorrectionDescriptor(final UUID correctionInvoiceId, final List<UUID> originalInvoiceIds) {
         this.correctionInvoiceId = Objects.requireNonNull(correctionInvoiceId, "correctionInvoiceId");
         this.originalInvoiceIds = List.copyOf(Objects.requireNonNull(originalInvoiceIds, "originalInvoiceIds"));
         if (this.originalInvoiceIds.isEmpty()) {
             throw new IllegalArgumentException("originalInvoiceIds must not be empty");
         }
-        this.immutableMode = immutableMode;
     }
 
     public UUID getCorrectionInvoiceId() {
@@ -45,10 +43,6 @@ public final class CorrectionDescriptor {
 
     public List<UUID> getOriginalInvoiceIds() {
         return originalInvoiceIds;
-    }
-
-    public boolean isImmutableMode() {
-        return immutableMode;
     }
 
     @Override
@@ -60,20 +54,18 @@ public final class CorrectionDescriptor {
             return false;
         }
         final CorrectionDescriptor that = (CorrectionDescriptor) o;
-        return immutableMode == that.immutableMode &&
-               correctionInvoiceId.equals(that.correctionInvoiceId) &&
+        return correctionInvoiceId.equals(that.correctionInvoiceId) &&
                originalInvoiceIds.equals(that.originalInvoiceIds);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(correctionInvoiceId, originalInvoiceIds, immutableMode);
+        return Objects.hash(correctionInvoiceId, originalInvoiceIds);
     }
 
     @Override
     public String toString() {
         return "CorrectionDescriptor{correctionInvoiceId=" + correctionInvoiceId +
-               ", originalInvoiceIds=" + originalInvoiceIds +
-               ", immutableMode=" + immutableMode + '}';
+               ", originalInvoiceIds=" + originalInvoiceIds + '}';
     }
 }

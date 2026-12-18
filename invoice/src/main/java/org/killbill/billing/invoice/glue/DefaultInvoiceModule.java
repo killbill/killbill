@@ -35,8 +35,14 @@ import org.killbill.billing.invoice.api.user.DefaultInvoiceUserApi;
 import org.killbill.billing.invoice.config.MultiTenantInvoiceConfig;
 import org.killbill.billing.invoice.dao.CBADao;
 import org.killbill.billing.invoice.dao.DefaultInvoiceDao;
+import org.killbill.billing.invoice.dao.ImmutableInvoiceCreationService;
+import org.killbill.billing.invoice.dao.InvoiceBatchWriter;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceDaoHelper;
+import org.killbill.billing.invoice.dao.InvoiceEventNotifier;
+import org.killbill.billing.invoice.dao.InvoiceItemWriter;
+import org.killbill.billing.invoice.dao.InvoiceNotificationScheduler;
+import org.killbill.billing.invoice.dao.InvoiceRefundDao;
 import org.killbill.billing.invoice.generator.DefaultInvoiceGenerator;
 import org.killbill.billing.invoice.generator.FixedAndRecurringInvoiceItemGenerator;
 import org.killbill.billing.invoice.generator.InvoiceGenerator;
@@ -74,6 +80,14 @@ public class DefaultInvoiceModule extends KillBillModule implements InvoiceModul
         bind(InvoiceDao.class).to(DefaultInvoiceDao.class).asEagerSingleton();
         bind(InvoiceDaoHelper.class).asEagerSingleton();
         bind(CBADao.class).asEagerSingleton();
+        // Transaction-aware components (they never open a transaction), composed by the transaction owners
+        bind(InvoiceEventNotifier.class).asEagerSingleton();
+        bind(InvoiceItemWriter.class).asEagerSingleton();
+        bind(InvoiceBatchWriter.class).asEagerSingleton();
+        bind(InvoiceNotificationScheduler.class).asEagerSingleton();
+        bind(InvoiceRefundDao.class).asEagerSingleton();
+        // Owns its transactions (immutable committed invoices)
+        bind(ImmutableInvoiceCreationService.class).asEagerSingleton();
     }
 
     @Override

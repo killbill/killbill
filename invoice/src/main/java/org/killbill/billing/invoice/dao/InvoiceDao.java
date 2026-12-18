@@ -53,33 +53,6 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
                                              final boolean returnCreatedInvoiceItems,
                                              final InternalCallContext context);
 
-    /**
-     * Same as the variant without the mode, with the captured immutable mode. In immutable mode, adding an item to, or changing
-     * the amount of an item of, an invoice that is already COMMITTED on disk is refused. Invoices being created or still in DRAFT
-     * (including DRAFT invoices being committed by this call) are not affected.
-     */
-    List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
-                                             @Nullable final BillingEventSet billingEvents,
-                                             final Set<InvoiceTrackingModelDao> trackingIds,
-                                             final FutureAccountNotifications callbackDateTimePerSubscriptions,
-                                             @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
-                                             final boolean returnCreatedInvoiceItems,
-                                             final boolean immutableMode,
-                                             final InternalCallContext context) throws InvoiceApiException;
-
-    /**
-     * Same as the variant with the mode, using the mode captured by the descriptor. The correction invoice identified by the descriptor
-     * must be created by this call; the correction event is persisted in the same transaction (the creation event of that invoice is tagged).
-     */
-    List<InvoiceItemModelDao> createInvoices(final Iterable<InvoiceModelDao> inputInvoices,
-                                             @Nullable final BillingEventSet billingEvents,
-                                             final Set<InvoiceTrackingModelDao> trackingIds,
-                                             final FutureAccountNotifications callbackDateTimePerSubscriptions,
-                                             @Nullable final ExistingInvoiceMetadata existingInvoiceMetadataOrNull,
-                                             final boolean returnCreatedInvoiceItems,
-                                             final CorrectionDescriptor correctionDescriptor,
-                                             final InternalCallContext context) throws InvoiceApiException;
-
     void setFutureAccountNotificationsForEmptyInvoice(final UUID accountId, final FutureAccountNotifications callbackDateTimePerSubscriptions,
                                                       final InternalCallContext context);
 
@@ -152,14 +125,6 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      */
     InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
                                         String transactionExternalKey, InvoicePaymentStatus status, boolean immutableMode, InternalCallContext context) throws InvoiceApiException;
-
-    /**
-     * Same as above; when a correction invoice is supplied (adjusted refund only), the item adjustments are persisted on it, with its correction event,
-     * in the same transaction as the refund, instead of being added to the refunded invoice. The refunded invoice is not written to.
-     */
-    InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
-                                        String transactionExternalKey, InvoicePaymentStatus status, boolean immutableMode,
-                                        @Nullable InvoiceModelDao correctionInvoice, @Nullable CorrectionDescriptor correctionDescriptor, InternalCallContext context) throws InvoiceApiException;
 
     BigDecimal getRemainingAmountPaid(UUID invoicePaymentId, InternalTenantContext context);
 

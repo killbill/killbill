@@ -84,7 +84,7 @@ public abstract class VoidErrorPrecedenceTestSuite extends InvoiceTestSuiteWithE
         final DefaultInvoice other = new DefaultInvoice(account.getId(), clock.getUTCToday(), clock.getUTCToday(), Currency.USD, InvoiceStatus.COMMITTED);
         final InvoiceModelDao otherModel = new InvoiceModelDao(other);
         otherModel.addInvoiceItem(new InvoiceItemModelDao(new RepairAdjInvoiceItem(other.getId(), account.getId(), clock.getUTCToday(), clock.getUTCToday(), new BigDecimal("-10.00"), Currency.USD, invoice.getInvoiceItems().get(0).getId())));
-        invoiceDao.createInvoices(List.of(otherModel), null, Collections.emptySet(), null, null, false, false, context);
+        invoiceDao.createInvoices(List.of(otherModel), null, Collections.emptySet(), null, null, false, context);
 
         assertVoidRefused(invoice, ErrorCode.CAN_NOT_VOID_INVOICE_THAT_IS_REPAIRED);
     }

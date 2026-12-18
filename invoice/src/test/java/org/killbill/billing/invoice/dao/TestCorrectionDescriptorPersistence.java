@@ -92,8 +92,8 @@ public class TestCorrectionDescriptorPersistence extends InvoiceTestSuiteWithEmb
         bus.register(collector);
         try {
             final InvoiceModelDao correction = correctionInvoice(original);
-            final CorrectionDescriptor descriptor = new CorrectionDescriptor(correction.getId(), List.of(originalInvoiceId), true);
-            invoiceDao.createInvoices(List.of(correction), null, Collections.emptySet(), null, null, true, descriptor, context);
+            final CorrectionDescriptor descriptor = new CorrectionDescriptor(correction.getId(), List.of(originalInvoiceId));
+            immutableInvoiceCreationService.createInvoices(List.of(correction), descriptor, null, Collections.emptySet(), null, null, true, context);
 
             waitFor(() -> !collector.corrections.isEmpty() && !collector.adjustments.isEmpty() && collector.creations.stream().anyMatch(e -> e.getInvoiceId().equals(correction.getId())));
 
@@ -121,10 +121,10 @@ public class TestCorrectionDescriptorPersistence extends InvoiceTestSuiteWithEmb
         final UUID originalInvoiceId = invoiceUtil.generateRegularInvoice(account, null, BigDecimal.TEN, null, callContext);
         final InvoiceItemModelDao original = firstRecurring(originalInvoiceId);
         final InvoiceModelDao correction = correctionInvoice(original);
-        final CorrectionDescriptor wrongDescriptor = new CorrectionDescriptor(UUID.randomUUID(), List.of(originalInvoiceId), true);
+        final CorrectionDescriptor wrongDescriptor = new CorrectionDescriptor(UUID.randomUUID(), List.of(originalInvoiceId));
 
         try {
-            invoiceDao.createInvoices(List.of(correction), null, Collections.emptySet(), null, null, true, wrongDescriptor, context);
+            immutableInvoiceCreationService.createInvoices(List.of(correction), wrongDescriptor, null, Collections.emptySet(), null, null, true, context);
             Assert.fail("Expected the transaction to fail");
         } catch (final RuntimeException expected) {
             try {

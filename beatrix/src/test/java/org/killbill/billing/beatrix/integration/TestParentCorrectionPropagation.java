@@ -45,6 +45,7 @@ import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.api.user.DefaultInvoiceCorrectionEvent;
 import org.killbill.billing.invoice.dao.CorrectionDescriptor;
+import org.killbill.billing.invoice.dao.ImmutableInvoiceCreationService;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
@@ -77,6 +78,9 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
 
     @Inject
     private InvoiceDao invoiceDao;
+
+    @Inject
+    private ImmutableInvoiceCreationService immutableInvoiceCreationService;
 
     @Inject
     private InvoiceDispatcher invoiceDispatcher;
@@ -262,19 +266,20 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
         final Scenario s = setup(ParentState.DRAFT);
         final InternalCallContext parentContext = internalCallContextFactory.createInternalCallContext(s.parent.getId(), callContext);
 
-        final Field field = InvoiceDispatcher.class.getDeclaredField("invoiceDao");
+        // The immutable-mode DRAFT parent write goes through the creation service (InvoiceDispatcher, DRAFT branch of the parent propagation)
+        final Field field = InvoiceDispatcher.class.getDeclaredField("immutableInvoiceCreationService");
         field.setAccessible(true);
-        final InvoiceDao original = (InvoiceDao) field.get(invoiceDispatcher);
-        final InvoiceDao racing = Mockito.spy(original);
+        final ImmutableInvoiceCreationService original = (ImmutableInvoiceCreationService) field.get(invoiceDispatcher);
+        final ImmutableInvoiceCreationService racing = Mockito.spy(original);
         final AtomicBoolean raced = new AtomicBoolean(false);
         Mockito.doAnswer(invocation -> {
             final Iterable<InvoiceModelDao> invoices = invocation.getArgument(0);
             final InvoiceModelDao first = invoices.iterator().next();
             if (first.getAccountId().equals(s.parent.getId()) && first.getStatus() == InvoiceStatus.DRAFT && raced.compareAndSet(false, true)) {
-                original.changeInvoiceStatus(first.getId(), InvoiceStatus.COMMITTED, parentContext);
+                invoiceDao.changeInvoiceStatus(first.getId(), InvoiceStatus.COMMITTED, parentContext);
             }
             return invocation.callRealMethod();
-        }).when(racing).createInvoices(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyBoolean(), Mockito.anyBoolean(), Mockito.any(InternalCallContext.class));
+        }).when(racing).createInvoices(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyBoolean(), Mockito.any(InternalCallContext.class));
 
         field.set(invoiceDispatcher, racing);
         try {
@@ -286,7 +291,7 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
             final DefaultInvoice correction = new DefaultInvoice(s.child.getId(), clock.getUTCToday(), clock.getUTCToday(), Currency.USD, InvoiceStatus.COMMITTED);
             final InvoiceModelDao model = new InvoiceModelDao(correction);
             model.addInvoiceItem(new InvoiceItemModelDao(new ItemAdjInvoiceItem(UUIDs.randomUUID(), null, correction.getId(), s.child.getId(), clock.getUTCToday(), "correction", new BigDecimal("-5.00"), Currency.USD, target.getId(), null)));
-            invoiceDao.createInvoices(List.of(model), null, Collections.emptySet(), null, null, true, new CorrectionDescriptor(correction.getId(), List.of(s.childInvoice.getId()), true), childContext);
+            immutableInvoiceCreationService.createInvoices(List.of(model), new CorrectionDescriptor(correction.getId(), List.of(s.childInvoice.getId())), null, Collections.emptySet(), null, null, true, childContext);
             assertListenerStatus();
         } finally {
             field.set(invoiceDispatcher, original);
@@ -308,10 +313,11 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
         final Scenario s = setup(ParentState.DRAFT);
         final InternalCallContext parentContext = internalCallContextFactory.createInternalCallContext(s.parent.getId(), callContext);
 
-        final Field field = InvoiceDispatcher.class.getDeclaredField("invoiceDao");
+        // The immutable-mode DRAFT parent write goes through the creation service (InvoiceDispatcher, DRAFT branch of the parent propagation)
+        final Field field = InvoiceDispatcher.class.getDeclaredField("immutableInvoiceCreationService");
         field.setAccessible(true);
-        final InvoiceDao original = (InvoiceDao) field.get(invoiceDispatcher);
-        final InvoiceDao racing = Mockito.spy(original);
+        final ImmutableInvoiceCreationService original = (ImmutableInvoiceCreationService) field.get(invoiceDispatcher);
+        final ImmutableInvoiceCreationService racing = Mockito.spy(original);
         final AtomicBoolean raced = new AtomicBoolean(false);
         final AtomicBoolean commitFinishedWhileHandlerWriting = new AtomicBoolean(true);
         final AtomicReference<Throwable> commitFailure = new AtomicReference<>();
@@ -332,7 +338,7 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
                 commitFinishedWhileHandlerWriting.set(!committer[0].isAlive());
             }
             return invocation.callRealMethod();
-        }).when(racing).createInvoices(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyBoolean(), Mockito.anyBoolean(), Mockito.any(InternalCallContext.class));
+        }).when(racing).createInvoices(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyBoolean(), Mockito.any(InternalCallContext.class));
 
         field.set(invoiceDispatcher, racing);
         try {
@@ -343,7 +349,7 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
             final DefaultInvoice correction = new DefaultInvoice(s.child.getId(), clock.getUTCToday(), clock.getUTCToday(), Currency.USD, InvoiceStatus.COMMITTED);
             final InvoiceModelDao model = new InvoiceModelDao(correction);
             model.addInvoiceItem(new InvoiceItemModelDao(new ItemAdjInvoiceItem(UUIDs.randomUUID(), null, correction.getId(), s.child.getId(), clock.getUTCToday(), "correction", new BigDecimal("-5.00"), Currency.USD, target.getId(), null)));
-            invoiceDao.createInvoices(List.of(model), null, Collections.emptySet(), null, null, true, new CorrectionDescriptor(correction.getId(), List.of(s.childInvoice.getId()), true), childContext);
+            immutableInvoiceCreationService.createInvoices(List.of(model), new CorrectionDescriptor(correction.getId(), List.of(s.childInvoice.getId())), null, Collections.emptySet(), null, null, true, childContext);
             assertListenerStatus();
         } finally {
             field.set(invoiceDispatcher, original);
@@ -645,7 +651,7 @@ public class TestParentCorrectionPropagation extends TestIntegrationBase {
         } else {
             busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
         }
-        invoiceDao.createInvoices(List.of(model), null, Collections.emptySet(), null, null, true, new CorrectionDescriptor(correction.getId(), List.of(childInvoice.getId()), true), childContext);
+        immutableInvoiceCreationService.createInvoices(List.of(model), new CorrectionDescriptor(correction.getId(), List.of(childInvoice.getId())), null, Collections.emptySet(), null, null, true, childContext);
         assertListenerStatus();
 
         final DefaultInvoiceCorrectionEvent event = new DefaultInvoiceCorrectionEvent(correction.getId(), List.of(childInvoice.getId()), s.child.getId(), true,

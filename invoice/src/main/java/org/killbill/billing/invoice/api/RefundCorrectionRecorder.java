@@ -15,11 +15,9 @@
  * under the License.
  */
 
-
 package org.killbill.billing.invoice.api;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -28,11 +26,13 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
+import jakarta.inject.Inject;
+
 import org.joda.time.LocalDate;
 import org.killbill.billing.callcontext.InternalCallContext;
 import org.killbill.billing.invoice.dao.CorrectionDescriptor;
+import org.killbill.billing.invoice.dao.ImmutableInvoiceCreationService;
 import org.killbill.billing.invoice.dao.InvoiceDao;
-import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
 import org.killbill.billing.invoice.dao.InvoicePaymentModelDao;
 import org.killbill.billing.invoice.dao.RefundAlreadyRecordedException;
@@ -40,11 +40,10 @@ import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.payment.api.PluginProperty;
 import org.killbill.billing.util.callcontext.CallContext;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
+import org.killbill.commons.locker.GlobalLock;
 import org.killbill.commons.utils.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import jakarta.inject.Inject;
 
 /**
  * Owns the invoice side of a refund (issue #2332, AD-006, AD-063).
@@ -58,24 +57,26 @@ import jakarta.inject.Inject;
  * <li>null (mode not captured): legacy behavior as well. This is an intermediate policy, not immutable-mode recovery: recovering the
  * mode of an operation whose properties were lost is unresolved (AD-019, WP-04B).</li>
  * </ul>
+ * The correction workflow is explicit here: invoice plugin execution, account lock, preparation, plugins, then one transaction owned by
+ * ImmutableInvoiceCreationService#createRefundWithCorrection (refund row, correction invoice, events).
  */
 public class RefundCorrectionRecorder {
 
     private static final Logger log = LoggerFactory.getLogger(RefundCorrectionRecorder.class);
 
     private final InvoiceDao dao;
+    private final ImmutableInvoiceCreationService immutableInvoiceCreationService;
     private final InvoiceApiHelper invoiceApiHelper;
-    private final CorrectionInvoiceBuilder correctionInvoiceBuilder;
     private final InternalCallContextFactory internalCallContextFactory;
 
     @Inject
     public RefundCorrectionRecorder(final InvoiceDao dao,
+                                    final ImmutableInvoiceCreationService immutableInvoiceCreationService,
                                     final InvoiceApiHelper invoiceApiHelper,
-                                    final CorrectionInvoiceBuilder correctionInvoiceBuilder,
                                     final InternalCallContextFactory internalCallContextFactory) {
         this.dao = dao;
+        this.immutableInvoiceCreationService = immutableInvoiceCreationService;
         this.invoiceApiHelper = invoiceApiHelper;
-        this.correctionInvoiceBuilder = correctionInvoiceBuilder;
         this.internalCallContextFactory = internalCallContextFactory;
     }
 
@@ -142,82 +143,95 @@ public class RefundCorrectionRecorder {
 
     // Build, plugins on the in-memory correction, then a single transaction persisting the refund and the correction (AD-063)
     private InvoicePaymentModelDao recordWithCorrection(final RefundCorrectionRequest request, final UUID refundedInvoiceId, final UUID accountId, final InternalCallContext context) throws InvoiceApiException {
-        final CallContext callContext = internalCallContextFactory.createCallContext(context);
         // Same effective date as the ITEM_ADJ of a legacy refund (DefaultInvoiceDao#createRefund)
         final LocalDate effectiveDate = context.getCreatedDate().toLocalDate();
 
-        final Map<UUID, BigDecimal> builtAdjustments = new LinkedHashMap<>();
-        final InvoicePaymentModelDao[] recordedUnderLock = new InvoicePaymentModelDao[1];
-        final WithAccountLock withAccountLock = new WithAccountLock() {
-            private CorrectionDescriptor correctionDescriptor;
-
-            @Override
-            public CorrectionDescriptor getCorrectionDescriptor() {
-                return correctionDescriptor;
-            }
-
-            @Override
-            public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
-                // Same pre-check under the account lock: a concurrent duplicate recorded since the first check is neither built nor handed to plugins
-                recordedUnderLock[0] = findRecordedRefund(request, context);
-                if (recordedUnderLock[0] != null) {
-                    return List.of();
-                }
-
-                final DefaultInvoice refundedInvoice = new DefaultInvoice(dao.getById(refundedInvoiceId, context));
-                Preconditions.checkState(InvoiceStatus.COMMITTED == refundedInvoice.getStatus(), "Refunded invoice " + refundedInvoiceId + " is no longer COMMITTED");
-
-                final CorrectionInvoiceBuilder.CorrectionInvoice correction = correctionInvoiceBuilder.build(refundedInvoice,
-                                                                                                             inRefundedInvoiceOrder(refundedInvoice, request.getInvoiceItemIdsWithAmounts()),
-                                                                                                             null,
-                                                                                                             effectiveDate,
-                                                                                                             null,
-                                                                                                             null,
-                                                                                                             true,
-                                                                                                             context);
-                if (correction == null) {
-                    // Nothing left to adjust: the refund is recorded without a correction (and the refunded invoice is not adjusted)
-                    return List.of();
-                }
-                for (final InvoiceItem item : correction.getInvoice().getInvoiceItems()) {
-                    builtAdjustments.put(item.getLinkedItemId(), item.getAmount().negate());
-                }
-                correctionDescriptor = correction.getDescriptor();
-                return List.of(correction.getInvoice());
-            }
-        };
-
-        final InvoicePaymentModelDao[] refund = new InvoicePaymentModelDao[1];
-        final InvoiceApiHelper.InvoicesPersister persister = (invoiceModelDaos, existingInvoiceMetadata, correctionDescriptor, internalCallContext) -> {
-            if (recordedUnderLock[0] != null) {
-                Preconditions.checkState(invoiceModelDaos.isEmpty(), "Unexpected invoices for an already recorded refund: " + invoiceModelDaos);
-                refund[0] = recordedUnderLock[0];
-                return Collections.<InvoiceItemModelDao>emptyList();
-            }
-            final InvoiceModelDao correctionInvoice;
-            if (correctionDescriptor == null) {
-                Preconditions.checkState(invoiceModelDaos.isEmpty(), "Unexpected invoices without a correction: " + invoiceModelDaos);
-                correctionInvoice = null;
-            } else {
-                Preconditions.checkState(invoiceModelDaos.size() == 1 && invoiceModelDaos.get(0).getId().equals(correctionDescriptor.getCorrectionInvoiceId()),
-                                         "Expected the correction invoice only: " + invoiceModelDaos);
-                correctionInvoice = invoiceModelDaos.get(0);
-            }
-            refund[0] = dao.createRefund(request.getPaymentId(), request.getPaymentAttemptId(), request.getAmount(),
-                                         correctionInvoice != null,
-                                         correctionInvoice != null ? builtAdjustments : request.getInvoiceItemIdsWithAmounts(),
-                                         request.getTransactionExternalKey(), request.getStatus(), true,
-                                         correctionInvoice, correctionDescriptor, internalCallContext);
-            return Collections.<InvoiceItemModelDao>emptyList();
-        };
+        // Same contexts as the legacy plugin dispatch (InvoiceApiHelper#dispatchToInvoicePluginsAndInsertItems)
+        final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, internalCallContextFactory.createCallContext(context));
+        final CallContext callContext = internalCallContextFactory.createCallContext(internalCallContext);
 
         try {
-            invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, new LinkedList<PluginProperty>(), true, true, persister, callContext);
+            final InvoicePluginExecution pluginExecution = invoiceApiHelper.startPluginExecution(false, new LinkedList<PluginProperty>(), callContext, internalCallContext);
+
+            boolean success = false;
+            GlobalLock lock = null;
+            List<DefaultInvoice> invoicesForPlugins = null;
+            try {
+                lock = invoiceApiHelper.lockAccount(accountId);
+
+                // Same pre-check under the account lock: a concurrent duplicate recorded since the first check is neither built nor handed to plugins
+                final InvoicePaymentModelDao recordedUnderLock = findRecordedRefund(request, context);
+                final CorrectionInvoiceBuilder.CorrectionInvoice correction = recordedUnderLock == null ? buildCorrection(request, refundedInvoiceId, effectiveDate, context) : null;
+                invoicesForPlugins = correction == null ? List.of() : List.of(correction.getInvoice());
+
+                // Amounts as built, before the plugins see the correction invoice
+                final Map<UUID, BigDecimal> builtAdjustments = new LinkedHashMap<>();
+                for (final DefaultInvoice invoiceForPlugins : invoicesForPlugins) {
+                    for (final InvoiceItem item : invoiceForPlugins.getInvoiceItems()) {
+                        builtAdjustments.put(item.getLinkedItemId(), item.getAmount().negate());
+                    }
+                }
+                final ExpectedAdjustments expectedAdjustments = ExpectedAdjustments.of(invoicesForPlugins);
+
+                final List<InvoiceModelDao> dispatchedInvoices = pluginExecution.updateInvoices(invoicesForPlugins, true);
+
+                final InvoicePaymentModelDao refund;
+                if (recordedUnderLock != null) {
+                    Preconditions.checkState(dispatchedInvoices.isEmpty(), "Unexpected invoices for an already recorded refund: " + dispatchedInvoices);
+                    refund = recordedUnderLock;
+                } else if (correction == null) {
+                    // Nothing left to adjust: the refund is recorded without a correction (and the refunded invoice is not adjusted)
+                    Preconditions.checkState(dispatchedInvoices.isEmpty(), "Unexpected invoices without a correction: " + dispatchedInvoices);
+                    refund = dao.createRefund(request.getPaymentId(), request.getPaymentAttemptId(), request.getAmount(), false, request.getInvoiceItemIdsWithAmounts(),
+                                              request.getTransactionExternalKey(), request.getStatus(), true, internalCallContext);
+                } else {
+                    final CorrectionDescriptor correctionDescriptor = correction.getDescriptor();
+                    Preconditions.checkState(dispatchedInvoices.size() == 1 && dispatchedInvoices.get(0).getId().equals(correctionDescriptor.getCorrectionInvoiceId()),
+                                             "Expected the correction invoice only: " + dispatchedInvoices);
+                    expectedAdjustments.assertUnchangedByPlugins(dispatchedInvoices);
+                    refund = immutableInvoiceCreationService.createRefundWithCorrection(request.getPaymentId(), request.getPaymentAttemptId(), request.getAmount(), builtAdjustments,
+                                                                                        request.getTransactionExternalKey(), request.getStatus(),
+                                                                                        dispatchedInvoices.get(0), correctionDescriptor, internalCallContext);
+                }
+                success = true;
+                return refund;
+            } finally {
+                if (lock != null) {
+                    lock.release();
+                }
+                pluginExecution.complete(success, invoicesForPlugins);
+            }
         } catch (final RefundAlreadyRecordedException e) {
             log.info("Refund transactionExternalKey='{}' already recorded, correction not persisted", request.getTransactionExternalKey());
             return e.getExistingRefund();
         }
-        return refund[0];
+    }
+
+    // Under the account lock. Returns null when nothing is left to adjust.
+    @Nullable
+    private CorrectionInvoiceBuilder.CorrectionInvoice buildCorrection(final RefundCorrectionRequest request,
+                                                                       final UUID refundedInvoiceId,
+                                                                       final LocalDate effectiveDate,
+                                                                       final InternalCallContext context) throws InvoiceApiException {
+        final DefaultInvoice refundedInvoice = new DefaultInvoice(dao.getById(refundedInvoiceId, context));
+        Preconditions.checkState(InvoiceStatus.COMMITTED == refundedInvoice.getStatus(), "Refunded invoice " + refundedInvoiceId + " is no longer COMMITTED");
+
+        final CorrectionInvoiceBuilder correctionInvoiceBuilder = createCorrectionInvoiceBuilder();
+        return correctionInvoiceBuilder.build(refundedInvoice,
+                                              inRefundedInvoiceOrder(refundedInvoice, request.getInvoiceItemIdsWithAmounts()),
+                                              null,
+                                              effectiveDate,
+                                              null,
+                                              null,
+                                              context);
+    }
+
+    /**
+     * Not managed by the injector (stateless, built from {@link InvoiceApiHelper}). Package-private and overridable so that unit tests can
+     * substitute the builder on a spy; called when the builder is needed, never from the constructor.
+     */
+    CorrectionInvoiceBuilder createCorrectionInvoiceBuilder() {
+        return new CorrectionInvoiceBuilder(invoiceApiHelper);
     }
 
     /**

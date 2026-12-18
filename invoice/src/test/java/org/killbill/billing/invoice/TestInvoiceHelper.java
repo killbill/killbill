@@ -59,6 +59,7 @@ import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoicePayment;
+import org.killbill.billing.invoice.dao.ImmutableInvoiceCreationService;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceItemSqlDao;
@@ -153,6 +154,7 @@ public class TestInvoiceHelper {
     private final SubscriptionBaseInternalApi subscriptionApi;
     private final BusOptimizer eventBus;
     private final InvoiceDao invoiceDao;
+    private final ImmutableInvoiceCreationService immutableInvoiceCreationService;
     private final GlobalLocker locker;
     private final Clock clock;
     private final NonEntityDao nonEntityDao;
@@ -170,7 +172,7 @@ public class TestInvoiceHelper {
     @Inject
     public TestInvoiceHelper(final InvoiceGenerator generator, final IDBI dbi,
                              final BillingInternalApi billingApi, final AccountInternalApi accountApi, final ImmutableAccountInternalApi immutableAccountApi, final InvoicePluginDispatcher invoicePluginDispatcher, final AccountUserApi accountUserApi, final SubscriptionBaseInternalApi subscriptionApi, final BusOptimizer eventBus,
-                             final InvoiceDao invoiceDao, final GlobalLocker locker, final Clock clock, final NonEntityDao nonEntityDao, final NotificationQueueService notificationQueueService, final MutableInternalCallContext internalCallContext, final InvoiceConfig invoiceConfig,
+                             final InvoiceDao invoiceDao, final ImmutableInvoiceCreationService immutableInvoiceCreationService, final GlobalLocker locker, final Clock clock, final NonEntityDao nonEntityDao, final NotificationQueueService notificationQueueService, final MutableInternalCallContext internalCallContext, final InvoiceConfig invoiceConfig,
                              final ParkedAccountsManager parkedAccountsManager, final InvoiceOptimizer invoiceOptimizer, final InternalCallContextFactory internalCallContextFactory) {
         this.generator = generator;
         this.billingApi = billingApi;
@@ -181,6 +183,7 @@ public class TestInvoiceHelper {
         this.subscriptionApi = subscriptionApi;
         this.eventBus = eventBus;
         this.invoiceDao = invoiceDao;
+        this.immutableInvoiceCreationService = immutableInvoiceCreationService;
         this.locker = locker;
         this.clock = clock;
         this.nonEntityDao = nonEntityDao;
@@ -235,7 +238,7 @@ public class TestInvoiceHelper {
 
     public Invoice generateInvoice(final UUID accountId, @Nullable final LocalDate targetDate, @Nullable final DryRunArguments dryRunArguments, final InternalCallContext internalCallContext) throws InvoiceApiException {
         final InvoiceDispatcher dispatcher = new InvoiceDispatcher(generator, accountApi, billingApi, subscriptionApi,
-                                                                   invoiceDao, internalCallContextFactory, invoicePluginDispatcher, locker, eventBus,
+                                                                   invoiceDao, immutableInvoiceCreationService, internalCallContextFactory, invoicePluginDispatcher, locker, eventBus,
                                                                    notificationQueueService, invoiceConfig, clock, invoiceOptimizer, parkedAccountsManager);
 
         final List<Invoice> result = dispatcher.processAccountFromNotificationOrBusEvent(accountId, targetDate, dryRunArguments, false, internalCallContext);
