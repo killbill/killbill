@@ -79,6 +79,7 @@ import org.killbill.billing.invoice.api.user.DefaultInvoiceNotificationInternalE
 import org.killbill.billing.invoice.api.user.DefaultNullInvoiceEvent;
 import org.killbill.billing.invoice.calculator.InvoiceCalculatorUtils;
 import org.killbill.billing.invoice.dao.ExistingInvoiceMetadata;
+import org.killbill.billing.invoice.dao.ImmutableInvoiceCreationService;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
@@ -152,6 +153,7 @@ public class InvoiceDispatcher {
     private final AccountInternalApi accountApi;
     private final SubscriptionBaseInternalApi subscriptionApi;
     private final InvoiceDao invoiceDao;
+    private final ImmutableInvoiceCreationService immutableInvoiceCreationService;
     private final InternalCallContextFactory internalCallContextFactory;
     private final InvoicePluginDispatcher invoicePluginDispatcher;
     private final GlobalLocker locker;
@@ -168,6 +170,7 @@ public class InvoiceDispatcher {
                              final BillingInternalApi billingApi,
                              final SubscriptionBaseInternalApi SubscriptionApi,
                              final InvoiceDao invoiceDao,
+                             final ImmutableInvoiceCreationService immutableInvoiceCreationService,
                              final InternalCallContextFactory internalCallContextFactory,
                              final InvoicePluginDispatcher invoicePluginDispatcher,
                              final GlobalLocker locker,
@@ -182,6 +185,7 @@ public class InvoiceDispatcher {
         this.subscriptionApi = SubscriptionApi;
         this.accountApi = accountApi;
         this.invoiceDao = invoiceDao;
+        this.immutableInvoiceCreationService = immutableInvoiceCreationService;
         this.internalCallContextFactory = internalCallContextFactory;
         this.invoicePluginDispatcher = invoicePluginDispatcher;
         this.locker = locker;
@@ -1641,16 +1645,39 @@ public class InvoiceDispatcher {
             final ItemAdjInvoiceItem adj = new ItemAdjInvoiceItem(draftItemId, context.getCreatedDate(), parentInvoice.getId(), parentInvoice.getAccountId(), startDate, description, delta, parentInvoice.getCurrency(), parentSummaryInvoiceItem.getId(), null);
             parentInvoice.addInvoiceItem(new InvoiceItemModelDao(adj));
             log.info("Adding itemId='{}', amount='{}' on DRAFT parent invoiceId='{}' for correction invoiceId='{}'", draftItemId, delta, parentInvoice.getId(), correctionInvoiceId);
-            invoiceDao.createInvoices(List.of(parentInvoice), null, Collections.emptySet(), null, null, false, immutableMode, parentContext);
+            if (immutableMode) {
+                immutableInvoiceCreationService.createInvoices(List.of(parentInvoice), null, null, Collections.emptySet(), null, null, false, parentContext);
+            } else {
+                addItemsToDraftParentInvoice(parentInvoice, parentContext);
+            }
         } else if (InvoiceStatus.COMMITTED.equals(parentInvoice.getStatus())) {
+            // A COMMITTED parent invoice is corrected on a new correction invoice, which only exists when committed invoices are immutable.
+            // No producer emits immutableMode=false; it only arises from a payload without the field (decoded as false). Such an event
+            // is rejected: the bus retries it, then marks it FAILED, and the parent balance stays uncorrected until handled manually.
+            // FIXME-2332-PARENT: Correction events for a COMMITTED parent that carry no usable mode (missing or false)
+            // need an explicit business policy: reject, correct on a new invoice anyway, or adjust the parent in place.
+            Preconditions.checkState(immutableMode, "Rejecting correction invoiceId='%s' with immutableMode=false for COMMITTED parent invoiceId='%s': no correction policy defined for mutable mode", correctionInvoiceId, parentInvoice.getId());
             final LocalDate today = context.toLocalDate(context.getCreatedDate());
             final InvoiceModelDao parentCorrectionInvoice = new InvoiceModelDao(committedInvoiceId, null, parentInvoice.getAccountId(), null, today, today, parentInvoice.getCurrency(), false, InvoiceStatus.COMMITTED, true);
             final ItemAdjInvoiceItem adj = new ItemAdjInvoiceItem(committedItemId, context.getCreatedDate(), committedInvoiceId, parentInvoice.getAccountId(), startDate, description, delta, parentInvoice.getCurrency(), parentSummaryInvoiceItem.getId(), null);
             parentCorrectionInvoice.addInvoiceItem(new InvoiceItemModelDao(adj));
             log.info("Creating COMMITTED correction invoiceId='{}', amount='{}' on parent invoiceId='{}' for correction invoiceId='{}'", committedInvoiceId, delta, parentInvoice.getId(), correctionInvoiceId);
-            invoiceDao.createInvoices(List.of(parentCorrectionInvoice), null, Collections.emptySet(), null, null, false, new CorrectionDescriptor(committedInvoiceId, List.of(parentInvoice.getId()), immutableMode), parentContext);
+            immutableInvoiceCreationService.createCorrectionInvoice(parentCorrectionInvoice, new CorrectionDescriptor(committedInvoiceId, List.of(parentInvoice.getId())), null, false, parentContext);
         } else {
             log.warn("Correction invoiceId='{}' not propagated: parent invoiceId='{}' has status='{}'", correctionInvoiceId, parentInvoice.getId(), parentInvoice.getStatus());
+        }
+    }
+
+    // Keeps the exception contract of the removed InvoiceDao#createInvoices mode overload, which the f31559f8e2 DRAFT-parent branch used:
+    // an InvoiceApiException raised in the transaction is surfaced as such rather than wrapped in a RuntimeException
+    private void addItemsToDraftParentInvoice(final InvoiceModelDao parentInvoice, final InternalCallContext parentContext) throws InvoiceApiException {
+        try {
+            invoiceDao.createInvoices(List.of(parentInvoice), null, Collections.emptySet(), null, null, false, parentContext);
+        } catch (final RuntimeException e) {
+            if (e.getCause() instanceof InvoiceApiException) {
+                throw (InvoiceApiException) e.getCause();
+            }
+            throw e;
         }
     }
 

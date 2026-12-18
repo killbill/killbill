@@ -32,8 +32,6 @@ import org.killbill.billing.catalog.api.Currency;
 import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 
-import jakarta.inject.Inject;
-
 /**
  * Builds, in memory, the COMMITTED correction invoice holding the ITEM_ADJ of one or several items of a single COMMITTED invoice.
  * It does not call invoice plugins and does not persist anything: the caller persists the invoice, along with
@@ -62,7 +60,6 @@ public class CorrectionInvoiceBuilder {
 
     private final InvoiceApiHelper invoiceApiHelper;
 
-    @Inject
     public CorrectionInvoiceBuilder(final InvoiceApiHelper invoiceApiHelper) {
         this.invoiceApiHelper = invoiceApiHelper;
     }
@@ -78,9 +75,8 @@ public class CorrectionInvoiceBuilder {
                                    final LocalDate effectiveDate,
                                    final String description,
                                    @Nullable final String itemDetails,
-                                   final boolean immutableMode,
                                    final InternalCallContext context) throws InvoiceApiException {
-        return build(originalInvoice, Collections.singletonMap(invoiceItemId, positiveAdjAmount), currency, effectiveDate, description, itemDetails, immutableMode, context);
+        return build(originalInvoice, Collections.singletonMap(invoiceItemId, positiveAdjAmount), currency, effectiveDate, description, itemDetails, context);
     }
 
     /**
@@ -97,7 +93,6 @@ public class CorrectionInvoiceBuilder {
                                    final LocalDate effectiveDate,
                                    @Nullable final String description,
                                    @Nullable final String itemDetails,
-                                   final boolean immutableMode,
                                    final InternalCallContext context) throws InvoiceApiException {
         final LocalDate today = context.toLocalDate(context.getCreatedDate());
         final DefaultInvoice correctionInvoice = new DefaultInvoice(originalInvoice.getAccountId(), today, today, originalInvoice.getCurrency(), InvoiceStatus.COMMITTED);
@@ -120,6 +115,6 @@ public class CorrectionInvoiceBuilder {
             return null;
         }
 
-        return new CorrectionInvoice(correctionInvoice, new CorrectionDescriptor(correctionInvoice.getId(), List.of(originalInvoice.getId()), immutableMode));
+        return new CorrectionInvoice(correctionInvoice, new CorrectionDescriptor(correctionInvoice.getId(), List.of(originalInvoice.getId())));
     }
 }
