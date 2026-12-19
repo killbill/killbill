@@ -46,12 +46,14 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 import jakarta.ws.rs.core.StreamingOutput;
 
+import org.apache.shiro.authz.AuthorizationException;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.killbill.billing.ErrorCode;
 import org.killbill.billing.ObjectType;
 import org.killbill.billing.account.api.AccountUserApi;
 import org.killbill.billing.account.api.ImmutableAccountData;
+import org.killbill.billing.callcontext.DefaultTenantContext;
 import org.killbill.billing.catalog.api.VersionedCatalog;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceUserApi;
@@ -66,6 +68,10 @@ import org.killbill.billing.payment.api.PaymentApiException;
 import org.killbill.billing.payment.api.PaymentTransaction;
 import org.killbill.billing.payment.api.PluginProperty;
 import org.killbill.billing.payment.api.TransactionStatus;
+import org.killbill.billing.security.Logical;
+import org.killbill.billing.security.Permission;
+import org.killbill.billing.security.SecurityApiException;
+import org.killbill.billing.security.api.SecurityApi;
 import org.killbill.billing.server.healthchecks.KillbillHealthcheck;
 import org.killbill.billing.tenant.api.Tenant;
 import org.killbill.billing.tenant.api.TenantApiException;
@@ -83,6 +89,7 @@ import org.killbill.billing.util.callcontext.TenantContext;
 import org.killbill.commons.utils.collect.Iterables;
 import org.killbill.billing.util.config.tenant.PerTenantConfig;
 import org.killbill.billing.util.entity.Pagination;
+import org.killbill.billing.util.glue.KillBillShiroModule;
 import org.killbill.billing.util.tag.Tag;
 import org.killbill.billing.util.tag.dao.SystemTags;
 import org.killbill.bus.api.BusEvent;
@@ -110,6 +117,7 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
 public class AdminResource extends JaxRsResourceBase {
 
     private static final String OK = "OK";
+    private static final TenantContext EMPTY_TENANT_CONTEXT = new DefaultTenantContext(null, null);
 
     private final AdminPaymentApi adminPaymentApi;
     private final InvoiceUserApi invoiceUserApi;
@@ -119,6 +127,7 @@ public class AdminResource extends JaxRsResourceBase {
     private final PersistentBus persistentBus;
     private final NotificationQueueService notificationQueueService;
     private final KillbillHealthcheck killbillHealthcheck;
+    private final SecurityApi securityApi;
 
     @Inject
     public AdminResource(final JaxrsUriBuilder uriBuilder,
@@ -136,6 +145,7 @@ public class AdminResource extends JaxRsResourceBase {
                          final PersistentBus persistentBus,
                          final NotificationQueueService notificationQueueService,
                          final KillbillHealthcheck killbillHealthcheck,
+                         final SecurityApi securityApi,
                          final Clock clock,
                          final Context context) {
         super(uriBuilder, tagUserApi, customFieldUserApi, auditUserApi, accountUserApi, paymentApi, invoicePaymentApi, null, clock, context);
@@ -147,6 +157,7 @@ public class AdminResource extends JaxRsResourceBase {
         this.persistentBus = persistentBus;
         this.notificationQueueService = notificationQueueService;
         this.killbillHealthcheck = killbillHealthcheck;
+        this.securityApi = securityApi;
     }
 
     @GET
@@ -183,6 +194,8 @@ public class AdminResource extends JaxRsResourceBase {
                                     @QueryParam("withBusEvents") @DefaultValue("true") final Boolean withBusEvents,
                                     @QueryParam("withNotifications") @DefaultValue("true") final Boolean withNotifications,
                                     @jakarta.ws.rs.core.Context final HttpServletRequest request) {
+        checkPermissions(Permission.ADMIN_CAN_FIX_DATA);
+
         final TenantContext tenantContext = context.createTenantContextNoAccountId(request);
         final Long tenantRecordId = recordIdApi.getRecordId(tenantContext.getTenantId(), ObjectType.TENANT, tenantContext);
         final Long accountRecordId = accountId == null ? null : recordIdApi.getRecordId(accountId, ObjectType.ACCOUNT, tenantContext);
@@ -261,6 +274,7 @@ public class AdminResource extends JaxRsResourceBase {
                                                   @HeaderParam(HDR_REASON) final String reason,
                                                   @HeaderParam(HDR_COMMENT) final String comment,
                                                   @jakarta.ws.rs.core.Context final HttpServletRequest request) throws PaymentApiException {
+        checkPermissions(Permission.ADMIN_CAN_FIX_DATA);
 
         final CallContext callContext = context.createCallContextNoAccountId(createdBy, reason, comment, request);
 
@@ -288,6 +302,8 @@ public class AdminResource extends JaxRsResourceBase {
                                                               @HeaderParam(HDR_REASON) final String reason,
                                                               @HeaderParam(HDR_COMMENT) final String comment,
                                                               @jakarta.ws.rs.core.Context final HttpServletRequest request) {
+        checkPermissions(Permission.INVOICE_CAN_TRIGGER_INVOICE);
+
         final CallContext callContext = context.createCallContextNoAccountId(createdBy, reason, comment, request);
         final Iterable<PluginProperty> pluginProperties = extractPluginProperties(pluginPropertiesString);
 
@@ -349,6 +365,8 @@ public class AdminResource extends JaxRsResourceBase {
                            @ApiResponse(responseCode = "400", description = "Cache name does not exist or is not alive")})
     public Response invalidatesCache(@QueryParam("cacheName") final String cacheName,
                                      @jakarta.ws.rs.core.Context final HttpServletRequest request) {
+        checkPermissions(Permission.ADMIN_CAN_FIX_DATA);
+
         if (null != cacheName && !cacheName.isEmpty()) {
             // Clear given cache
             final CacheType cacheType = CacheType.findByName(cacheName);
@@ -373,6 +391,7 @@ public class AdminResource extends JaxRsResourceBase {
                            @ApiResponse(responseCode = "400", description = "Invalid account id supplied")})
     public Response invalidatesCacheByAccount(@PathParam("accountId") final UUID accountId,
                                               @jakarta.ws.rs.core.Context final HttpServletRequest request) {
+        checkPermissions(Permission.ADMIN_CAN_FIX_DATA);
 
         final TenantContext tenantContext = context.createTenantContextWithAccountId(accountId, request);
         final Long accountRecordId = recordIdApi.getRecordId(accountId, ObjectType.ACCOUNT, tenantContext);
@@ -398,6 +417,7 @@ public class AdminResource extends JaxRsResourceBase {
     @Operation(summary = "Invalidates Caches per tenant level")
     @ApiResponses(value = {@ApiResponse(responseCode = "204", description = "Successful operation")})
     public Response invalidatesCacheByTenant(@jakarta.ws.rs.core.Context final HttpServletRequest request) throws TenantApiException {
+        checkPermissions(Permission.ADMIN_CAN_FIX_DATA);
 
         // creating Tenant Context from Request
         final TenantContext tenantContext = context.createTenantContextNoAccountId(request);
@@ -446,6 +466,8 @@ public class AdminResource extends JaxRsResourceBase {
     @Operation(summary = "Put the host back into rotation")
     @ApiResponses(value = {@ApiResponse(responseCode = "204", description = "Successful operation")})
     public Response putInRotation(@jakarta.ws.rs.core.Context final HttpServletRequest request) {
+        checkPermissions(Permission.ADMIN_CAN_FIX_DATA);
+
         killbillHealthcheck.putInRotation();
         return Response.status(Status.NO_CONTENT).build();
     }
@@ -456,8 +478,27 @@ public class AdminResource extends JaxRsResourceBase {
     @Operation(summary = "Put the host out of rotation")
     @ApiResponses(value = {@ApiResponse(responseCode = "204", description = "Successful operation")})
     public Response putOutOfRotation(@jakarta.ws.rs.core.Context final HttpServletRequest request) {
+        checkPermissions(Permission.ADMIN_CAN_FIX_DATA);
+
         killbillHealthcheck.putOutOfRotation();
         return Response.status(Status.NO_CONTENT).build();
+    }
+
+    private void checkPermissions(final Permission permission) {
+        if (!KillBillShiroModule.isRBACEnabled()) {
+            return;
+        }
+        try {
+            securityApi.checkCurrentUserPermissions(List.of(permission), Logical.AND, EMPTY_TENANT_CONTEXT);
+        } catch (final SecurityApiException e) {
+            if (e.getCause() instanceof AuthorizationException) {
+                throw (AuthorizationException) e.getCause();
+            } else if (e.getCause() != null) {
+                throw new AuthorizationException(e.getCause());
+            } else {
+                throw new AuthorizationException(e);
+            }
+        }
     }
 
     private Iterable<NotificationEventWithMetadata<NotificationEvent>> getNotifications(@Nullable final String queueName,
