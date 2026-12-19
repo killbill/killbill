@@ -36,6 +36,7 @@ import org.killbill.billing.ErrorCode;
 import org.killbill.billing.ObjectType;
 import org.killbill.billing.callcontext.InternalCallContext;
 import org.killbill.billing.customfield.CustomFieldInternalApi;
+import org.killbill.billing.entity.EntityPersistenceException;
 import org.killbill.billing.invoice.InvoiceDispatcher.FutureAccountNotifications;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItemType;
@@ -287,7 +288,7 @@ public class ImmutableInvoiceCreationService {
             final boolean wasInvoiceCreatedOrCommitted = batch.wasCreatedOrCommitted(invoiceModelDao.getId());
             if (InvoiceStatus.COMMITTED.equals(invoiceModelDao.getStatus())) {
                 if (wasInvoiceCreatedOrCommitted) {
-                    // The amount of the correction's creation event is that of its own new items, not of other invoices' items it carries
+                    // Ordinary creation uses the full input as in DefaultInvoiceDao. Corrections count only their own new rows.
                     invoiceEventNotifier.notifyBusOfInvoiceCreation(entitySqlDaoWrapperFactory, isCorrectionInvoice ? writtenCorrectionInvoice : invoiceModelDao,
                                                                     isCorrectionInvoice ? Boolean.TRUE : null, context);
                 } else if (batch.hasNewItems(invoiceModelDao.getId())) {
@@ -313,16 +314,7 @@ public class ImmutableInvoiceCreationService {
         invoiceBatchWriter.insertNewItems(entitySqlDaoWrapperFactory, batch, context);
 
         final CBALogicWrapper cbaWrapper = new CBALogicWrapper(cbaDao, invoiceEventNotifier, batch.getAccountId(), invoiceCustomFields, invoicesTags, context, entitySqlDaoWrapperFactory);
-        final Set<UUID> adjustedInvoiceIds;
-        if (batch.onlyCreatedInvoicesHaveNewItems()) {
-            // Optimized path where we don't need to refresh invoices. With a correction, the correction invoice is the only input
-            // invoice (createInvoices, createRefundWithCorrection): its credit is computed from its own new items only.
-            final List<InvoiceModelDao> createdInvoices = writtenCorrectionInvoice != null ? List.of(writtenCorrectionInvoice) : batch.getCreatedInputInvoices();
-            adjustedInvoiceIds = cbaWrapper.runCBALogic(batch.getAdjustedCommittedInvoiceIds(), batch.getCreatedInvoiceIds(), createdInvoices);
-        } else {
-            // Invoices reloaded after the insertion: each one with its own persisted items
-            adjustedInvoiceIds = cbaWrapper.runCBALogic(batch.getAdjustedCommittedInvoiceIds(), batch.getCreatedInvoiceIds(), batch.getInvoiceIdsWithNewItems());
-        }
+        final Set<UUID> adjustedInvoiceIds = applyCreditAfterInsertion(cbaWrapper, batch, writtenCorrectionInvoice);
         // The adjustments resulting from a correction reference it
         for (final UUID adjustedInvoiceId : adjustedInvoiceIds) {
             invoiceEventNotifier.notifyBusOfInvoiceAdjustment(entitySqlDaoWrapperFactory, adjustedInvoiceId, batch.getAccountId(), correctionInvoiceId, context.getUserToken(), context);
@@ -333,6 +325,19 @@ public class ImmutableInvoiceCreationService {
         return invoiceBatchWriter.getCreatedInvoiceItems(entitySqlDaoWrapperFactory, batch, returnCreatedInvoiceItems, context);
     }
 
+    private static Set<UUID> applyCreditAfterInsertion(final CBALogicWrapper cbaWrapper,
+                                                       final InvoiceBatch batch,
+                                                       @Nullable final InvoiceModelDao writtenCorrectionInvoice) throws EntityPersistenceException, InvoiceApiException {
+        if (!batch.onlyCreatedInvoicesHaveNewItems()) {
+            return cbaWrapper.runCBALogic(batch.getAdjustedCommittedInvoiceIds(), batch.getCreatedInvoiceIds(), batch.getInvoiceIdsWithNewItems());
+        }
+
+        // Match the creation event. Ordinary input can include another invoice's items. Filtering by the submitted
+        // invoice id alone would also drop retained rows of a reused draft. Only a new correction has a known projection.
+        final List<InvoiceModelDao> invoices = writtenCorrectionInvoice == null ? batch.getCreatedInputInvoices() : List.of(writtenCorrectionInvoice);
+        return cbaWrapper.runCBALogic(batch.getAdjustedCommittedInvoiceIds(), batch.getCreatedInvoiceIds(), invoices);
+    }
+
     /**
      * State of the invoices referenced by the items before any write of this transaction: the invoices created or committed by this
      * call must not be mistaken for already committed ones. Moved from the #2332 {@code createInvoicesFromTransaction(...)}
@@ -340,18 +345,35 @@ public class ImmutableInvoiceCreationService {
      */
     private static Map<UUID, InvoiceModelDao> getInvoicesReferencedFromItems(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                                                                             final Iterable<InvoiceModelDao> invoices,
-                                                                            final InternalCallContext context) {
+                                                                            final InternalCallContext context) throws InvoiceApiException {
         final InvoiceSqlDao invoiceSqlDao = entitySqlDaoWrapperFactory.become(InvoiceSqlDao.class);
         final Map<UUID, InvoiceModelDao> invoicesBeforeWrite = new HashMap<>();
         for (final InvoiceModelDao invoiceModelDao : invoices) {
             for (final InvoiceItemModelDao invoiceItemModelDao : invoiceModelDao.getInvoiceItems()) {
                 final UUID itemInvoiceId = invoiceItemModelDao.getInvoiceId();
                 if (!invoicesBeforeWrite.containsKey(itemInvoiceId)) {
-                    invoicesBeforeWrite.put(itemInvoiceId, invoiceSqlDao.getById(itemInvoiceId.toString(), context));
+                    invoicesBeforeWrite.put(itemInvoiceId, readItemOwnerBeforeWrite(invoiceSqlDao, itemInvoiceId, context));
                 }
             }
         }
         return invoicesBeforeWrite;
+    }
+
+    @Nullable
+    private static InvoiceModelDao readItemOwnerBeforeWrite(final InvoiceSqlDao invoiceSqlDao, final UUID invoiceId,
+                                                           final InternalCallContext context) throws InvoiceApiException {
+        final InvoiceModelDao owner = invoiceSqlDao.getById(invoiceId.toString(), context);
+        if (owner == null || !owner.isParentInvoice() || owner.getStatus() != InvoiceStatus.DRAFT) {
+            return owner;
+        }
+
+        // Scheduled parent commitment bypasses the account lock. Use the locked status for the guard
+        // and hold the row through item insertion so the parent cannot become issued in between.
+        final InvoiceModelDao lockedParent = invoiceSqlDao.getInvoiceForUpdate(invoiceId.toString(), context);
+        if (lockedParent == null) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_NOT_FOUND, invoiceId);
+        }
+        return lockedParent;
     }
 
     @Nullable

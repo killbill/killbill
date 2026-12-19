@@ -624,6 +624,8 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                                           final LinkedList<PluginProperty> properties,
                                           final CallContext context) throws InvoiceApiException {
         final InternalTenantContext internalTenantContext = internalCallContextFactory.createInternalTenantContext(accountId, context);
+        // Captured once per batch, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalTenantContext);
         final ImmutableAccountData accountData;
         try {
             accountData = accountUserApi.getImmutableAccountDataById(accountId, internalTenantContext);
@@ -752,7 +754,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
             }
         };
 
-        return invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, properties, true, context);
+        return invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, properties, true, immutableMode, context);
     }
 
     private void notifyBusOfInvoiceAdjustment(final UUID invoiceId, final UUID accountId, final InternalCallContext context) {

@@ -355,13 +355,11 @@ public class InvoiceListener extends RetryableService implements InvoiceListener
     public void handleParentInvoiceCommitmentEvent(final UUID invoiceId, final UUID userToken, final Long accountRecordId, final Long tenantRecordId) {
         try {
             final InternalCallContext context = internalCallContextFactory.createInternalCallContext(tenantRecordId, accountRecordId, "Commit Invoice", CallOrigin.INTERNAL, UserType.SYSTEM, userToken);
-            dispatcher.commitParentInvoice(invoiceId, context);
+            invoiceApi.commitInvoice(invoiceId, context);
         } catch (final InvoiceApiException e) {
             // In case we commit parent invoice earlier we expect to see an INVOICE_INVALID_STATUS status
             if (ErrorCode.INVOICE_INVALID_STATUS.getCode() != e.getCode()) {
-                // Swallowing would acknowledge the notification and lose the commit; the queue retries failed handlers
-                log.error("Failed to commit parent invoice for invoiceId='{}'", invoiceId, e);
-                throw new IllegalStateException(e);
+                log.warn("Failed to commit parent invoice for invoiceId='{}'", invoiceId, e);
             }
         }
     }

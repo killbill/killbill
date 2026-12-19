@@ -327,12 +327,16 @@ public class InvoiceDispatcher {
             log.warn("Unable to determine parking state for accountId='{}'", accountId);
         }
 
+        // FIXME-2332: Should a retry after a tenant mode change keep the first attempt's decision?
+        // Each generation attempt currently uses the latest setting for both plugin checks and persistence.
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(context);
+
         GlobalLock lock = null;
         try {
             // Grab lock unless we do a dry-run
             final boolean isDryRun = dryRunArguments != null;
             lock = !isDryRun ? locker.lockWithNumberOfTries(LockerType.ACCNT_INV_PAY.toString(), accountId.toString(), invoiceConfig.getMaxGlobalLockRetries()) : null;
-            return processAccountInternal(isApiCall, parkedAccount, accountId, targetDate, dryRunArguments, isRescheduled, allowSplitting, properties, context);
+            return processAccountInternal(isApiCall, parkedAccount, accountId, targetDate, dryRunArguments, isRescheduled, allowSplitting, immutableMode, properties, context);
         } catch (final LockFailedException e) {
             if (isApiCall) {
                 throw new InvoiceApiException(e, ErrorCode.UNEXPECTED_ERROR, "Failed to generate invoice: failed to acquire lock");
@@ -365,6 +369,7 @@ public class InvoiceDispatcher {
                                                  @Nullable final DryRunArguments dryRunArguments,
                                                  final boolean isRescheduled,
                                                  final boolean allowSplitting,
+                                                 final boolean immutableMode,
                                                  final Iterable<PluginProperty> properties,
                                                  final InternalCallContext context) throws InvoiceApiException {
         final boolean isDryRun = dryRunArguments != null;
@@ -398,7 +403,7 @@ public class InvoiceDispatcher {
 
             final List<Invoice> result;
             if (!isDryRun) {
-                final InvoicesWithFutureNotifications invoicesWithFutureNotifications = processAccountWithLockAndInputTargetDate(accountId, inputTargetDate, billingEvents, accountInvoices, isRescheduled, allowSplitting, invoiceTimings, properties, context);
+                final InvoicesWithFutureNotifications invoicesWithFutureNotifications = processAccountWithLockAndInputTargetDate(accountId, inputTargetDate, billingEvents, accountInvoices, isRescheduled, allowSplitting, immutableMode, invoiceTimings, properties, context);
                 result = invoicesWithFutureNotifications != null ? invoicesWithFutureNotifications.getInvoices() : Collections.emptyList();
                 if (parkedAccount) {
                     try {
@@ -434,12 +439,12 @@ public class InvoiceDispatcher {
                                                                         getUpcomingInvoiceCandidateDates(futureNotifications, nextScheduledSubscriptionsEventMap, filteredSubscriptionIdsForDryRun, context);
 
                     if (Iterables.isEmpty(filteredSubscriptionIdsForDryRun)) {
-                        invoice = processDryRun_UPCOMING_INVOICE_Invoice(accountId, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, invoiceTimings, properties, context);
+                        invoice = processDryRun_UPCOMING_INVOICE_Invoice(accountId, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, immutableMode, invoiceTimings, properties, context);
                     } else {
-                        invoice = processDryRun_UPCOMING_INVOICE_FILTERING_Invoice(accountId, filteredCandidateTargetDates, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, invoiceTimings, properties, context);
+                        invoice = processDryRun_UPCOMING_INVOICE_FILTERING_Invoice(accountId, filteredCandidateTargetDates, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, immutableMode, invoiceTimings, properties, context);
                     }
                 } else /* DryRunType.TARGET_DATE, SUBSCRIPTION_ACTION */ {
-                    invoice = processDryRun_TARGET_DATE_Invoice(accountId, inputTargetDate, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, invoiceTimings, properties, context);
+                    invoice = processDryRun_TARGET_DATE_Invoice(accountId, inputTargetDate, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, immutableMode, invoiceTimings, properties, context);
                 }
                 if (invoice !=  null) {
                     result.add(invoice);
@@ -531,11 +536,11 @@ public class InvoiceDispatcher {
         return result;
     }
 
-    private Invoice processDryRun_UPCOMING_INVOICE_Invoice(final UUID accountId, final Set<LocalDate> allCandidateTargetDates, final BillingEventSet billingEvents, final AccountInvoices accountInvoices, final DryRunInfo dryRunInfo, final Map<InvoiceTiming, Long> invoiceTimings, final Iterable<PluginProperty> properties, final InternalCallContext context) throws InvoiceApiException {
+    private Invoice processDryRun_UPCOMING_INVOICE_Invoice(final UUID accountId, final Set<LocalDate> allCandidateTargetDates, final BillingEventSet billingEvents, final AccountInvoices accountInvoices, final DryRunInfo dryRunInfo, final boolean immutableMode, final Map<InvoiceTiming, Long> invoiceTimings, final Iterable<PluginProperty> properties, final InternalCallContext context) throws InvoiceApiException {
         final LinkedList<PluginProperty> pluginProperties = new LinkedList<>();
         properties.forEach(pluginProperties::add);
         for (final LocalDate curTargetDate : allCandidateTargetDates) {
-            final InvoiceWithFutureNotifications invoiceWithFutureNotifications = processDryRunAccountWithLockAndInputTargetDate(accountId, curTargetDate, billingEvents, accountInvoices, dryRunInfo, false, pluginProperties, invoiceTimings, context);
+            final InvoiceWithFutureNotifications invoiceWithFutureNotifications = processDryRunAccountWithLockAndInputTargetDate(accountId, curTargetDate, billingEvents, accountInvoices, dryRunInfo, false, immutableMode, pluginProperties, invoiceTimings, context);
             final Invoice invoice = invoiceWithFutureNotifications != null ? invoiceWithFutureNotifications.getInvoice() : null;
             if (invoice != null) {
                 return invoice;
@@ -544,9 +549,9 @@ public class InvoiceDispatcher {
         return null;
     }
 
-    private Invoice processDryRun_UPCOMING_INVOICE_FILTERING_Invoice(final UUID accountId, final Set<LocalDate> filteringCandidateTargetDates, final Set<LocalDate> allCandidateTargetDates, final BillingEventSet billingEvents, final AccountInvoices accountInvoices, final DryRunInfo dryRunInfo, final Map<InvoiceTiming, Long> invoiceTimings, final Iterable<PluginProperty> properties, final InternalCallContext context) throws InvoiceApiException {
+    private Invoice processDryRun_UPCOMING_INVOICE_FILTERING_Invoice(final UUID accountId, final Set<LocalDate> filteringCandidateTargetDates, final Set<LocalDate> allCandidateTargetDates, final BillingEventSet billingEvents, final AccountInvoices accountInvoices, final DryRunInfo dryRunInfo, final boolean immutableMode, final Map<InvoiceTiming, Long> invoiceTimings, final Iterable<PluginProperty> properties, final InternalCallContext context) throws InvoiceApiException {
         for (final LocalDate curTargetDate : filteringCandidateTargetDates) {
-            final Invoice invoice = processDryRun_TARGET_DATE_Invoice(accountId, curTargetDate, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, invoiceTimings, properties, context);
+            final Invoice invoice = processDryRun_TARGET_DATE_Invoice(accountId, curTargetDate, allCandidateTargetDates, billingEvents, accountInvoices, dryRunInfo, immutableMode, invoiceTimings, properties, context);
             if (invoice != null) {
                 return invoice;
             }
@@ -554,7 +559,7 @@ public class InvoiceDispatcher {
         return null;
     }
 
-    private Invoice processDryRun_TARGET_DATE_Invoice(final UUID accountId, final LocalDate targetDate, final Set<LocalDate> allCandidateTargetDates, final BillingEventSet billingEvents, final AccountInvoices accountInvoices, final DryRunInfo dryRunInfo, final Map<InvoiceTiming, Long> invoiceTimings, final Iterable<PluginProperty> properties, final InternalCallContext context) throws InvoiceApiException {
+    private Invoice processDryRun_TARGET_DATE_Invoice(final UUID accountId, final LocalDate targetDate, final Set<LocalDate> allCandidateTargetDates, final BillingEventSet billingEvents, final AccountInvoices accountInvoices, final DryRunInfo dryRunInfo, final boolean immutableMode, final Map<InvoiceTiming, Long> invoiceTimings, final Iterable<PluginProperty> properties, final InternalCallContext context) throws InvoiceApiException {
 
         LinkedList<PluginProperty> pluginProperties;
 
@@ -603,7 +608,7 @@ public class InvoiceDispatcher {
             pluginProperties.add(new PluginProperty(DRY_RUN_TARGET_DATE_PROP, targetDate, false));
             properties.forEach(pluginProperties::add);
 
-            final InvoiceWithFutureNotifications result = processDryRunAccountWithLockAndInputTargetDate(accountId, cur, billingEvents, accountInvoices, dryRunInfo, false, pluginProperties, invoiceTimings, context);
+            final InvoiceWithFutureNotifications result = processDryRunAccountWithLockAndInputTargetDate(accountId, cur, billingEvents, accountInvoices, dryRunInfo, false, immutableMode, pluginProperties, invoiceTimings, context);
             additionalInvoice = result != null ? result.getInvoice() : null;
             if (additionalInvoice != null) {
                 for (final LocalDate k : result.getNotifications().getNotificationsForTrigger().keySet()) {
@@ -629,7 +634,7 @@ public class InvoiceDispatcher {
             pluginProperties.add(new PluginProperty(DRY_RUN_CUR_DATE_PROP, targetDate, false));
             pluginProperties.add(new PluginProperty(DRY_RUN_TARGET_DATE_PROP, targetDate, false));
             properties.forEach(pluginProperties::add);
-            final InvoiceWithFutureNotifications invoiceWithFutureNotifications = processDryRunAccountWithLockAndInputTargetDate(accountId, targetDate, billingEvents, accountInvoices, dryRunInfo, false, pluginProperties, invoiceTimings, context);
+            final InvoiceWithFutureNotifications invoiceWithFutureNotifications = processDryRunAccountWithLockAndInputTargetDate(accountId, targetDate, billingEvents, accountInvoices, dryRunInfo, false, immutableMode, pluginProperties, invoiceTimings, context);
             final Invoice targetInvoice = invoiceWithFutureNotifications != null ? invoiceWithFutureNotifications.getInvoice() : null;
             return targetInvoice != null ? targetInvoice : additionalInvoice;
         }
@@ -681,6 +686,7 @@ public class InvoiceDispatcher {
                                                                                      final AccountInvoices accountInvoices,
                                                                                      final boolean isRescheduled,
                                                                                      final boolean allowSplitting,
+                                                                                     final boolean immutableMode,
                                                                                      final Map<InvoiceTiming, Long> invoiceTimings,
                                                                                      final Iterable<PluginProperty> inputProperties,
                                                                                      final InternalCallContext internalCallContext) throws InvoiceApiException {
@@ -758,7 +764,7 @@ public class InvoiceDispatcher {
             // Ask external invoice plugins if additional items (tax, etc) shall be added to the invoice
             //
             startNano = System.nanoTime();
-            final AdditionalInvoiceItemsResult addItemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoice, false, callContext, pluginProperties, originalTargetDate, accountInvoices.getInvoices(), isRescheduled, internalCallContext);
+            final AdditionalInvoiceItemsResult addItemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoice, false, callContext, pluginProperties, originalTargetDate, accountInvoices.getInvoices(), isRescheduled, immutableMode, internalCallContext);
             invoiceTimings.put(InvoiceTiming.PLUGINS_ADDITIONAL_ITEMS, System.nanoTime() - startNano);
 
             if (addItemsResult.isInvoiceUpdated()) {
@@ -818,7 +824,7 @@ public class InvoiceDispatcher {
             // Commit invoice on disk
             final ExistingInvoiceMetadata existingInvoiceMetadata = new ExistingInvoiceMetadata(accountInvoices.getInvoices());
             startNano = System.nanoTime();
-            commitInvoiceAndSetFutureNotifications(account, invoicesModelDao, billingEvents, trackingIds, futureAccountNotifications, existingInvoiceMetadata, internalCallContext);
+            commitInvoiceAndSetFutureNotifications(account, invoicesModelDao, billingEvents, trackingIds, futureAccountNotifications, existingInvoiceMetadata, immutableMode, internalCallContext);
             invoiceTimings.put(InvoiceTiming.COMMIT_INVOICE, System.nanoTime() - startNano);
 
             startNano = System.nanoTime();
@@ -869,6 +875,7 @@ public class InvoiceDispatcher {
                                                                                     final AccountInvoices accountInvoices,
                                                                                     final DryRunInfo dryRunInfo,
                                                                                     final boolean isRescheduled,
+                                                                                    final boolean immutableMode,
                                                                                     final LinkedList<PluginProperty> inputProperties,
                                                                                     final Map<InvoiceTiming, Long> invoiceTimings,
                                                                                     final InternalCallContext internalCallContext) throws InvoiceApiException {
@@ -930,7 +937,7 @@ public class InvoiceDispatcher {
             // Ask external invoice plugins if additional items (tax, etc) shall be added to the invoice
             //
             startNano = System.nanoTime();
-            final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoice, true, callContext, pluginProperties, originalTargetDate, accountInvoices.getInvoices(), isRescheduled, internalCallContext);
+            final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoice, true, callContext, pluginProperties, originalTargetDate, accountInvoices.getInvoices(), isRescheduled, immutableMode, internalCallContext);
             invoiceTimings.put(InvoiceTiming.PLUGINS_ADDITIONAL_ITEMS, System.nanoTime() - startNano);
 
             if (itemsResult.isInvoiceUpdated()) {
@@ -1111,7 +1118,7 @@ public class InvoiceDispatcher {
     private void setFutureNotifications(final ImmutableAccountData account,
                                         final FutureAccountNotifications futureAccountNotifications,
                                         final InternalCallContext context) {
-        commitInvoiceAndSetFutureNotifications(account, Collections.emptyList(), null, Collections.emptySet(), futureAccountNotifications, null, context);
+        invoiceDao.setFutureAccountNotificationsForEmptyInvoice(account.getId(), futureAccountNotifications, context);
     }
 
     private void commitInvoiceAndSetFutureNotifications(final ImmutableAccountData account,
@@ -1120,11 +1127,17 @@ public class InvoiceDispatcher {
                                                         final Set<InvoiceTrackingModelDao> trackingIds,
                                                         final FutureAccountNotifications futureAccountNotifications,
                                                         final ExistingInvoiceMetadata existingInvoiceMetadata,
-                                                        final InternalCallContext context) {
+                                                        final boolean immutableMode,
+                                                        final InternalCallContext context) throws InvoiceApiException {
 
         final boolean isThereAnyItemsLeft = invoicesModelDao.size() > 0;
         if (isThereAnyItemsLeft) {
-            invoiceDao.createInvoices(invoicesModelDao, billingEvents, trackingIds, futureAccountNotifications, existingInvoiceMetadata, false, context);
+            if (immutableMode) {
+                // Ordinary generation, not a correction: no correction descriptor
+                immutableInvoiceCreationService.createInvoices(invoicesModelDao, null, billingEvents, trackingIds, futureAccountNotifications, existingInvoiceMetadata, false, context);
+            } else {
+                invoiceDao.createInvoices(invoicesModelDao, billingEvents, trackingIds, futureAccountNotifications, existingInvoiceMetadata, false, context);
+            }
         } else {
             invoiceDao.setFutureAccountNotificationsForEmptyInvoice(account.getId(), futureAccountNotifications, context);
         }
@@ -1376,14 +1389,7 @@ public class InvoiceDispatcher {
         if (draftParentInvoice != null) {
             for (final InvoiceItemModelDao item : draftParentInvoice.getInvoiceItems()) {
                 if ((item.getChildAccountId() != null) && item.getChildAccountId().equals(childInvoice.getAccountId())) {
-                    // update child item amount for existing parent invoice item
-                    final BigDecimal newChildInvoiceAmount = childInvoiceAmount.add(item.getAmount());
-                    log.info("Updating existing itemId='{}', oldAmount='{}', newAmount='{}' on existing DRAFT invoiceId='{}'", item.getId(), item.getAmount(), newChildInvoiceAmount, draftParentInvoice.getId());
-                    // Issue #2332 (P1): the relation is recorded atomically with the fold, otherwise the child invoice cannot be resolved to its parent later on (e.g. for a correction)
-                    final InvoiceParentChildModelDao foldRelation = new InvoiceParentChildModelDao(draftParentInvoice.getId(), childInvoiceId, childAccount.getId());
-                    if (!invoiceDao.updateInvoiceItemAmountAndCreateParentChildInvoiceRelation(item.getId(), newChildInvoiceAmount, foldRelation, parentContext)) {
-                        log.info("Child invoiceId='{}' is already related to a parent invoice, not folding it again into DRAFT invoiceId='{}'", childInvoiceId, draftParentInvoice.getId());
-                    }
+                    foldChildAmountIntoDraftSummary(item, childInvoiceAmount, parentContext);
                     return;
                 }
             }
@@ -1414,6 +1420,15 @@ public class InvoiceDispatcher {
         // save parent child invoice relation
         final InvoiceParentChildModelDao invoiceRelation = new InvoiceParentChildModelDao(draftParentInvoice.getId(), childInvoiceId, childAccount.getId());
         invoiceDao.createParentChildInvoiceRelation(invoiceRelation, parentContext);
+    }
+
+    // The legacy fold updates only the summary. A later adjustment cannot identify the parent from this
+    // child's invoice id. Creating a relation here would also change ordinary child visibility and redelivery.
+    private void foldChildAmountIntoDraftSummary(final InvoiceItemModelDao summary, final BigDecimal childInvoiceAmount,
+                                                 final InternalCallContext parentContext) throws InvoiceApiException {
+        final BigDecimal newAmount = childInvoiceAmount.add(summary.getAmount());
+        log.info("Updating existing itemId='{}', oldAmount='{}', newAmount='{}' on existing DRAFT invoiceId='{}'", summary.getId(), summary.getAmount(), newAmount, summary.getInvoiceId());
+        invoiceDao.updateInvoiceItemAmount(summary.getId(), newAmount, parentContext);
     }
 
     private boolean shouldIgnoreChildInvoice(final Invoice childInvoice, final BigDecimal childInvoiceAmount) {
@@ -1511,25 +1526,6 @@ public class InvoiceDispatcher {
         invoiceDao.updateInvoiceItemAmount(parentSummaryInvoiceItem.getId(), newParentInvoiceItemAmount, parentContext);
     }
 
-    // Issue #2332 (AD-051): serializes the internal commit of a parent invoice with the parent correction propagation (same ACCNT_INV_PAY lock on the parent account),
-    // as the user API commit already does through InvoiceApiHelper. No other lock is taken while it is held.
-    public void commitParentInvoice(final UUID invoiceId, final InternalCallContext context) throws InvoiceApiException {
-        final UUID parentAccountId = invoiceDao.getById(invoiceId, context).getAccountId();
-        GlobalLock lock = null;
-        try {
-            lock = locker.lockWithNumberOfTries(LockerType.ACCNT_INV_PAY.toString(), parentAccountId.toString(), invoiceConfig.getMaxGlobalLockRetries());
-            invoiceDao.changeInvoiceStatus(invoiceId, InvoiceStatus.COMMITTED, context);
-        } catch (final LockFailedException e) {
-            // The parent invoice stays DRAFT: the exception must reach the notification queue, which retries failed handlers
-            log.error("Failed to commit parent invoiceId='{}', could not acquire lock on parentAccountId='{}'", invoiceId, parentAccountId, e);
-            throw new InvoiceApiException(e, ErrorCode.UNEXPECTED_ERROR, "Failed to commit parent invoice: failed to acquire lock");
-        } finally {
-            if (lock != null) {
-                lock.release();
-            }
-        }
-    }
-
     // Issue #2332 (IMP-010, AD-018, AD-060): propagates the commercial content of a correction invoice to the parent, once.
     // The handler owns the propagation of correction events: the legacy mirror skips them (IMP-008).
     public void processParentInvoiceForCorrection(final Account childAccount, final InvoiceCorrectionInternalEvent event, final InternalCallContext context) throws InvoiceApiException {
@@ -1543,7 +1539,8 @@ public class InvoiceDispatcher {
                 if (e.getCode() != ErrorCode.INVOICE_ALREADY_COMMITTED.getCode()) {
                     throw e;
                 }
-                // AD-051: the parent was committed (internal commit path, no lock) between our read and our write. Re-evaluate once against the COMMITTED parent; ids are deterministic so this is idempotent
+                // Auto-commit can win before the immutable write locks the draft row. Re-read once and
+                // check both deterministic artifacts before applying the correction.
                 log.info("Parent invoice committed concurrently, re-evaluating correction invoiceId='{}'", event.getCorrectionInvoiceId());
                 processParentInvoiceForCorrectionWithLock(childAccount, event, context);
             }
@@ -1568,7 +1565,7 @@ public class InvoiceDispatcher {
         final InvoiceModelDao originalInvoice = invoiceDao.getById(originalInvoiceId, context);
         final InvoiceModelDao parentInvoice = originalInvoice.getParentInvoice();
         if (parentInvoice == null) {
-            // Not resolvable with the persisted data (see 2332 IMP-010): failing loudly rather than leaving the parent balance silently wrong
+            // A folded child may have no relation. Never guess the parent from the current draft or its amount.
             log.error("Correction invoiceId='{}' cannot be propagated: original invoiceId='{}' has no parent invoice", correctionInvoiceId, originalInvoiceId);
             throw new IllegalStateException("Cannot propagate correction invoiceId=" + correctionInvoiceId + ": original invoiceId=" + originalInvoiceId + " has no parent invoice");
         }

@@ -70,6 +70,14 @@ updateStatusAndTargetDate() ::= <<
     <AND_CHECK_TENANT("")>;
 >>
 
+getInvoiceForUpdate() ::= <<
+  SELECT <allTableFields("")>
+    FROM <tableName()>
+   WHERE id = :id
+   <AND_CHECK_TENANT("")>
+   FOR UPDATE
+>>
+
 getParentDraftInvoice() ::= <<
   SELECT <allTableFields("")>
     FROM <tableName()>

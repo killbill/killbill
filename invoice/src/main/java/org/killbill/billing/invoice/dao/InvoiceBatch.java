@@ -159,7 +159,7 @@ final class InvoiceBatch {
         return adjustedCommittedInvoiceIds;
     }
 
-    // When only the invoices created by this call receive items, the input invoices are complete and need not be reloaded for the CBA logic
+    // The legacy CBA shortcut compares owners of additions only. It says nothing about retained or updated items.
     boolean onlyCreatedInvoicesHaveNewItems() {
         return createdInvoiceIds.equals(invoiceIdsWithNewItems);
     }

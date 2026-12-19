@@ -37,7 +37,6 @@ import org.killbill.billing.invoice.dao.InvoiceModelDao;
 import org.killbill.billing.invoice.dao.InvoicePaymentModelDao;
 import org.killbill.billing.invoice.dao.RefundAlreadyRecordedException;
 import org.killbill.billing.invoice.model.DefaultInvoice;
-import org.killbill.billing.payment.api.PluginProperty;
 import org.killbill.billing.util.callcontext.CallContext;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
 import org.killbill.commons.locker.GlobalLock;
@@ -113,14 +112,9 @@ public class RefundCorrectionRecorder {
 
     // Legacy sequence (refund transaction, then invoice plugins on the refunded invoice), with the mode handed to the guards
     private InvoicePaymentModelDao recordOnRefundedInvoice(final RefundCorrectionRequest request, final boolean immutableMode, final InternalCallContext context) throws InvoiceApiException {
-        final InvoicePaymentModelDao refund;
-        if (immutableMode) {
-            refund = dao.createRefund(request.getPaymentId(), request.getPaymentAttemptId(), request.getAmount(), request.isInvoiceAdjusted(), request.getInvoiceItemIdsWithAmounts(),
-                                      request.getTransactionExternalKey(), request.getStatus(), true, context);
-        } else {
-            refund = dao.createRefund(request.getPaymentId(), request.getPaymentAttemptId(), request.getAmount(), request.isInvoiceAdjusted(), request.getInvoiceItemIdsWithAmounts(),
-                                      request.getTransactionExternalKey(), request.getStatus(), context);
-        }
+        final InvoicePaymentModelDao refund = dao.createRefund(request.getPaymentId(), request.getPaymentAttemptId(), request.getAmount(),
+                                                               request.isInvoiceAdjusted(), request.getInvoiceItemIdsWithAmounts(),
+                                                               request.getTransactionExternalKey(), request.getStatus(), immutableMode, context);
 
         // See https://github.com/killbill/killbill/issues/265
         final CallContext callContext = internalCallContextFactory.createCallContext(context);
@@ -132,12 +126,7 @@ public class RefundCorrectionRecorder {
             }
         };
 
-        final LinkedList<PluginProperty> pluginProperties = new LinkedList<PluginProperty>();
-        if (immutableMode) {
-            invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(invoice.getAccountId(), false, withAccountLock, pluginProperties, true, true, callContext);
-        } else {
-            invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(invoice.getAccountId(), false, withAccountLock, pluginProperties, true, callContext);
-        }
+        invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(invoice.getAccountId(), false, withAccountLock, new LinkedList<>(), true, immutableMode, callContext);
         return refund;
     }
 
@@ -151,7 +140,7 @@ public class RefundCorrectionRecorder {
         final CallContext callContext = internalCallContextFactory.createCallContext(internalCallContext);
 
         try {
-            final InvoicePluginExecution pluginExecution = invoiceApiHelper.startPluginExecution(false, new LinkedList<PluginProperty>(), callContext, internalCallContext);
+            final InvoicePluginExecution pluginExecution = invoiceApiHelper.startPluginExecution(false, new LinkedList<>(), callContext, internalCallContext);
 
             boolean success = false;
             GlobalLock lock = null;
