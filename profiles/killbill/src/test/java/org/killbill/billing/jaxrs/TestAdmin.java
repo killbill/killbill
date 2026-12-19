@@ -31,6 +31,8 @@ import java.util.UUID;
 
 import java.time.ZonedDateTime;
 import java.time.ZoneId;
+import jakarta.ws.rs.core.Response.Status;
+
 import org.killbill.billing.catalog.api.BillingPeriod;
 import org.killbill.billing.catalog.api.ProductCategory;
 import org.killbill.billing.client.JaxrsResource;
@@ -41,9 +43,12 @@ import org.killbill.billing.client.model.gen.AdminPayment;
 import org.killbill.billing.client.model.gen.Invoice;
 import org.killbill.billing.client.model.gen.Payment;
 import org.killbill.billing.client.model.gen.PaymentTransaction;
+import org.killbill.billing.client.model.gen.RoleDefinition;
+import org.killbill.billing.client.model.gen.UserRoles;
 import org.killbill.billing.notification.plugin.api.ExtBusEventType;
 import org.killbill.billing.payment.api.TransactionStatus;
 import org.killbill.billing.payment.api.TransactionType;
+import org.killbill.billing.security.Permission;
 import org.killbill.billing.util.api.AuditLevel;
 import org.killbill.billing.util.jackson.ObjectMapper;
 import org.testng.Assert;
@@ -157,6 +162,66 @@ public class TestAdmin extends TestJaxrsBase {
         Assert.assertEquals(fixedAccounts.get(accounts.get(3).toString()), "OK");
         Assert.assertEquals(fixedAccounts.get(accounts.get(4).toString()), "OK");
         Assert.assertEquals(invoiceApi.getInvoices(requestOptions).getPaginationMaxNbRecords(), 15);
+    }
+
+    @Test(groups = "slow")
+    public void testAdminEndpointsRequirePermissions() throws Exception {
+        final Account account = createAccount();
+
+        // Create a low-privilege user without admin permissions
+        final String limitedRole = "limited_admin_test_role_" + UUID.randomUUID();
+        final String limitedUser = "limited_user_" + UUID.randomUUID();
+        final String limitedPass = "limitedPass123";
+        securityApi.addRoleDefinition(new RoleDefinition(limitedRole, List.of("account:read")), requestOptions);
+        securityApi.addUserRoles(new UserRoles(limitedUser, limitedPass, List.of(limitedRole)), requestOptions);
+
+        // Create a user with admin:update permission
+        final String adminUpdateRole = "admin_update_role_" + UUID.randomUUID();
+        final String adminUpdateUser = "admin_update_user_" + UUID.randomUUID();
+        final String adminUpdatePass = "adminUpdatePass123";
+        securityApi.addRoleDefinition(new RoleDefinition(adminUpdateRole, List.of(Permission.ADMIN_CAN_FIX_DATA.toString())), requestOptions);
+        securityApi.addUserRoles(new UserRoles(adminUpdateUser, adminUpdatePass, List.of(adminUpdateRole)), requestOptions);
+
+        final RequestOptions limitedOptions = requestOptions.extend()
+                                                            .withUser(limitedUser)
+                                                            .withPassword(limitedPass)
+                                                            .build();
+        final RequestOptions adminUpdateOptions = requestOptions.extend()
+                                                                .withUser(adminUpdateUser)
+                                                                .withPassword(adminUpdatePass)
+                                                                .build();
+
+        // Low-privilege user must be rejected on all AdminResource endpoints
+        assertUnauthorized(() -> killBillHttpClient.doGet("/1.0/kb/admin/queues", limitedOptions));
+        assertUnauthorized(() -> adminApi.invalidatesCache(null, limitedOptions));
+        assertUnauthorized(() -> adminApi.invalidatesCacheByAccount(account.getAccountId(), limitedOptions));
+        assertUnauthorized(() -> adminApi.invalidatesCacheByTenant(limitedOptions));
+        assertUnauthorized(() -> adminApi.putOutOfRotation(limitedOptions));
+        assertUnauthorized(() -> adminApi.putInRotation(limitedOptions));
+        assertUnauthorized(() -> killBillHttpClient.doPost("/1.0/kb/admin/invoices", null, limitedOptions));
+
+        // User with admin:update succeeds on admin endpoints
+        final HttpResponse<InputStream> queuesResponse = killBillHttpClient.doGet("/1.0/kb/admin/queues", adminUpdateOptions);
+        Assert.assertEquals(queuesResponse.statusCode(), Status.OK.getStatusCode());
+        adminApi.invalidatesCache(null, adminUpdateOptions);
+        adminApi.invalidatesCacheByAccount(account.getAccountId(), adminUpdateOptions);
+        adminApi.invalidatesCacheByTenant(adminUpdateOptions);
+        adminApi.putOutOfRotation(adminUpdateOptions);
+        adminApi.putInRotation(adminUpdateOptions);
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+
+    private void assertUnauthorized(final ThrowingRunnable call) throws Exception {
+        try {
+            call.run();
+            Assert.fail("Expected KillBillClientException with 401 Unauthorized");
+        } catch (final KillBillClientException e) {
+            Assert.assertEquals(e.getResponse().statusCode(), Status.UNAUTHORIZED.getStatusCode());
+        }
     }
 
     private void doCapture(final Payment payment, final boolean expectException) throws KillBillClientException {
