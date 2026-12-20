@@ -750,6 +750,7 @@ public class InvoiceDispatcher {
             // Ask external invoice plugins if additional items (tax, etc) shall be added to the invoice
             //
             startNano = System.nanoTime();
+            // FIXME-2332-plugin-guard : ask whether the plugin guard (refuse an item targeting another COMMITTED invoice) must also apply to invoice generation
             final AdditionalInvoiceItemsResult addItemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoice, false, callContext, pluginProperties, originalTargetDate, accountInvoices.getInvoices(), isRescheduled, internalCallContext);
             invoiceTimings.put(InvoiceTiming.PLUGINS_ADDITIONAL_ITEMS, System.nanoTime() - startNano);
 
@@ -922,6 +923,7 @@ public class InvoiceDispatcher {
             // Ask external invoice plugins if additional items (tax, etc) shall be added to the invoice
             //
             startNano = System.nanoTime();
+            // FIXME-2332-plugin-guard : ask whether the plugin guard (refuse an item targeting another COMMITTED invoice) must also apply to dry runs
             final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoice, true, callContext, pluginProperties, originalTargetDate, accountInvoices.getInvoices(), isRescheduled, internalCallContext);
             invoiceTimings.put(InvoiceTiming.PLUGINS_ADDITIONAL_ITEMS, System.nanoTime() - startNano);
 

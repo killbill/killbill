@@ -740,6 +740,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
             }
         };
 
+        // FIXME-2332-plugin-guard : ask whether the plugin guard (refuse an item targeting another COMMITTED invoice) must also apply here, by capturing the immutable mode for external charge/tax/credit batches
         return invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, properties, true, context);
     }
 

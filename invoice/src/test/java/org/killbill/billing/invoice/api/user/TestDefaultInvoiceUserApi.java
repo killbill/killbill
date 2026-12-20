@@ -300,6 +300,35 @@ public class TestDefaultInvoiceUserApi extends InvoiceTestSuiteWithEmbeddedDB {
         Assert.assertEquals(persisted.getLinkedItemId(), taxedItem.getId());
     }
 
+    // Issue #2332 point 4: an over-charged tax is corrected with a negative TAX linked to the taxed item
+    @Test(groups = "slow")
+    public void testNegativeTaxItemLinkedToItem() throws Exception {
+        final Account account = invoiceUtil.createAccount(callContext);
+        final UUID accountId = account.getId();
+        final UUID originalInvoiceId = invoiceUtil.generateRegularInvoice(account, null, BigDecimal.TEN, null, callContext);
+        final InvoiceItem original = invoiceUserApi.getInvoice(originalInvoiceId, callContext).getInvoiceItems().stream()
+                                                   .filter(item -> item.getInvoiceItemType() == InvoiceItemType.RECURRING)
+                                                   .findFirst().orElseThrow();
+
+        final InvoiceItem negativeTax = new TaxInvoiceItem(null, null, accountId, null, "reverse VAT", clock.getUTCToday(), new BigDecimal("-1"), accountCurrency, original.getId());
+        final List<InvoiceItem> result = invoiceUserApi.insertTaxItems(accountId, clock.getUTCToday(), List.of(negativeTax), true, Collections.emptyList(), callContext);
+        Assert.assertEquals(result.size(), 1);
+
+        final Invoice taxInvoice = invoiceUserApi.getInvoice(result.get(0).getInvoiceId(), callContext);
+        final InvoiceItem persisted = taxInvoice.getInvoiceItems().stream()
+                                                .filter(item -> item.getId().equals(result.get(0).getId()))
+                                                .findFirst().orElseThrow();
+        Assert.assertEquals(persisted.getInvoiceItemType(), InvoiceItemType.TAX);
+        Assert.assertEquals(persisted.getAmount().compareTo(new BigDecimal("-1")), 0);
+        Assert.assertEquals(persisted.getLinkedItemId(), original.getId());
+        // The negative amount is turned into account credit (CBA_ADJ +1) on the same invoice
+        Assert.assertEquals(taxInvoice.getInvoiceItems().stream()
+                                      .filter(item -> item.getInvoiceItemType() == InvoiceItemType.CBA_ADJ)
+                                      .map(InvoiceItem::getAmount)
+                                      .reduce(BigDecimal.ZERO, BigDecimal::add)
+                                      .compareTo(BigDecimal.ONE), 0);
+    }
+
     private void testAdjustPartialInvoiceItem(final boolean recurring) throws Exception {
         final Account account = invoiceUtil.createAccount(callContext);
         final UUID accountId = account.getId();
