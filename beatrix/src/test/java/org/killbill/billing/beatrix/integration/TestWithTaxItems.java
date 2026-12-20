@@ -39,6 +39,7 @@ import org.killbill.billing.invoice.api.DryRunType;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
+import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.model.CreditAdjInvoiceItem;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
@@ -277,16 +278,23 @@ public class TestWithTaxItems extends TestIntegrationBase {
                                                                   new ExpectedInvoiceItemCheck(new LocalDate(2012, 5, 1), new LocalDate(2012, 6, 1), InvoiceItemType.RECURRING, new BigDecimal("29.95")),
                                                                   new ExpectedInvoiceItemCheck(new LocalDate(2012, 5, 1), null, InvoiceItemType.TAX, new BigDecimal("3.00")));
 
-        final InvoiceItem recurringItemId = secondInvoice.getInvoiceItems().stream()
+        assertEquals(secondInvoice.getStatus(), InvoiceStatus.COMMITTED);
+        final InvoiceItem recurringItem = secondInvoice.getInvoiceItems().stream()
                 .filter(input -> input.getInvoiceItemType() == InvoiceItemType.RECURRING)
                 .findFirst().get();
 
-        testInvoicePluginApi.addTaxItem(new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null, "Tax Item (refund)", new LocalDate(2012, 5, 8), new BigDecimal("-1.00"), account.getCurrency()));
+        testInvoicePluginApi.addTaxItem(new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null, "Tax reversal", new LocalDate(2012, 5, 8), new BigDecimal("-1.00"), account.getCurrency()));
 
         clock.addDays(7);
         busHandler.pushExpectedEvents(NextEvent.INVOICE_ADJUSTMENT);
-        invoiceUserApi.insertInvoiceItemAdjustment(account.getId(), secondInvoice.getId(), recurringItemId.getId(), new LocalDate(2012, 5, 8), new BigDecimal("10"), account.getCurrency(), "", "", Collections.emptyList(), callContext);
+        final InvoiceItem adjustment = invoiceUserApi.insertInvoiceItemAdjustment(account.getId(), secondInvoice.getId(), recurringItem.getId(), new LocalDate(2012, 5, 8),
+                                                                                  new BigDecimal("10"), account.getCurrency(), "", "", Collections.emptyList(), callContext);
         assertListenerStatus();
+
+        // With immutability disabled the adjustment stays on the issued invoice.
+        assertEquals(adjustment.getInvoiceId(), secondInvoice.getId());
+        assertEquals(adjustment.getLinkedItemId(), recurringItem.getId());
+        assertEquals(invoiceUserApi.getInvoicesByAccount(account.getId(), false, false, true, callContext).size(), 2);
 
         invoiceChecker.checkInvoice(account.getId(), 2, callContext,
                                     new ExpectedInvoiceItemCheck(new LocalDate(2012, 5, 1), new LocalDate(2012, 6, 1), InvoiceItemType.RECURRING, new BigDecimal("29.95")),

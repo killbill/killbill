@@ -52,12 +52,15 @@ import org.killbill.billing.invoice.api.DryRunArguments;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceApiHelper;
+import org.killbill.billing.invoice.api.CorrectionInvoiceBuilder;
+import org.killbill.billing.invoice.api.CorrectionInvoiceBuilder.CorrectionInvoice;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoicePayment;
 import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.api.InvoiceUserApi;
 import org.killbill.billing.invoice.api.WithAccountLock;
+import org.killbill.billing.invoice.api.WithAccountLockAndCorrection;
 import org.killbill.billing.invoice.calculator.InvoiceCalculatorUtils;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
@@ -79,6 +82,7 @@ import org.killbill.billing.util.audit.AuditLogWithHistory;
 import org.killbill.billing.util.callcontext.CallContext;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
 import org.killbill.billing.util.callcontext.TenantContext;
+import org.killbill.billing.util.config.definition.InvoiceConfig;
 import org.killbill.billing.util.entity.Pagination;
 import org.killbill.billing.util.entity.dao.DefaultPaginationHelper.SourcePaginationBuilder;
 import org.killbill.billing.util.optimizer.BusOptimizer;
@@ -99,6 +103,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     private static final String INVOICE_OPERATION = "INVOICE_OPERATION";
 
     private final InvoiceDao dao;
+    private final InvoiceConfig invoiceConfig;
     private final InvoiceDispatcher dispatcher;
     private final AccountInternalApi accountUserApi;
     private final TagInternalApi tagApi;
@@ -111,6 +116,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
 
     @Inject
     public DefaultInvoiceUserApi(final InvoiceDao dao,
+                                 final InvoiceConfig invoiceConfig,
                                  final InvoiceDispatcher dispatcher,
                                  final AccountInternalApi accountUserApi,
                                  final BusOptimizer eventBus,
@@ -120,6 +126,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                                  final CatalogInternalApi catalogInternalApi,
                                  final InternalCallContextFactory internalCallContextFactory) {
         this.dao = dao;
+        this.invoiceConfig = invoiceConfig;
         this.dispatcher = dispatcher;
         this.accountUserApi = accountUserApi;
         this.tagApi = tagApi;
@@ -421,35 +428,9 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
             throw new InvoiceApiException(ErrorCode.INVOICE_ITEM_ADJUSTMENT_AMOUNT_SHOULD_BE_POSITIVE, amount);
         }
 
-        final WithAccountLock withAccountLock = new WithAccountLock() {
-            @Override
-            public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
-
-                final DefaultInvoice invoice = getInvoiceInternal(invoiceId, context);
-                if (InvoiceStatus.VOID == invoice.getStatus()) {
-                    throw new InvoiceApiException(ErrorCode.INVOICE_VOID_UPDATED, invoice.getId());
-                }
-
-                // Check the specified currency matches the one of the existing invoice
-                if (currency != null && invoice.getCurrency() != currency) {
-                    throw new InvoiceApiException(ErrorCode.CURRENCY_INVALID, currency, invoice.getCurrency());
-                }
-
-                final InvoiceItem adjustmentItem = invoiceApiHelper.createAdjustmentItem(invoice,
-                                                                                         invoiceItemId,
-                                                                                         amount,
-                                                                                         currency,
-                                                                                         effectiveDate,
-                                                                                         description,
-                                                                                         itemDetails,
-                                                                                         internalCallContextFactory.createInternalCallContext(accountId, context));
-                if (adjustmentItem != null) {
-                    invoice.addInvoiceItem(adjustmentItem);
-                }
-
-                return List.<DefaultInvoice>of(invoice);
-            }
-        };
+        final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, context);
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContext);
 
         final LinkedList<PluginProperty> properties = new LinkedList<>();
 
@@ -457,7 +438,14 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
             originalProperties.forEach(properties::add);
         }
 
-        final Collection<InvoiceItem> dispatchedInvoiceItems = invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, withAccountLock, properties, true, context);
+        // Two preparations, one execution pipeline (plugins, lock, persistence)
+        final WithAccountLock invoiceAdjustment;
+        if (immutableMode) {
+            invoiceAdjustment = immutableInvoiceItemAdjustment(invoiceId, invoiceItemId, effectiveDate, amount, currency, description, itemDetails, context, internalCallContext);
+        } else {
+            invoiceAdjustment = mutableInvoiceItemAdjustment(invoiceId, invoiceItemId, effectiveDate, amount, currency, description, itemDetails, context, internalCallContext);
+        }
+        final Collection<InvoiceItem> dispatchedInvoiceItems = invoiceApiHelper.dispatchToInvoicePluginsAndInsertItems(accountId, false, invoiceAdjustment, properties, true, immutableMode, context);
 
         final Collection<InvoiceItem> adjustmentInvoiceItems = dispatchedInvoiceItems.stream()
                 .filter(invoiceItem -> InvoiceItemType.ITEM_ADJ.equals(invoiceItem.getInvoiceItemType()))
@@ -466,6 +454,89 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
         Preconditions.checkState(adjustmentInvoiceItems.size() <= 1, "Should have created a single adjustment item: " + adjustmentInvoiceItems);
 
         return adjustmentInvoiceItems.iterator().hasNext() ? adjustmentInvoiceItems.iterator().next() : null;
+    }
+
+    // Legacy mode: the adjustment is added to the invoice
+    private WithAccountLock mutableInvoiceItemAdjustment(final UUID invoiceId,
+                                                         final UUID invoiceItemId,
+                                                         final LocalDate effectiveDate,
+                                                         @Nullable final BigDecimal amount,
+                                                         @Nullable final Currency currency,
+                                                         final String description,
+                                                         final String itemDetails,
+                                                         final CallContext context,
+                                                         final InternalCallContext internalCallContext) {
+        return new WithAccountLock() {
+            @Override
+            public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
+                final DefaultInvoice invoice = getInvoiceForItemAdjustment(invoiceId, currency, context);
+                return List.of(addAdjustmentItem(invoice, invoiceItemId, effectiveDate, amount, currency, description, itemDetails, internalCallContext));
+            }
+        };
+    }
+
+    // Immutable mode (issue #2332): the adjustment of a COMMITTED invoice goes on a new COMMITTED correction invoice, the COMMITTED invoice
+    // is left untouched; the adjustment of another (DRAFT) invoice is added to that invoice, as in legacy mode
+    private WithAccountLockAndCorrection immutableInvoiceItemAdjustment(final UUID invoiceId,
+                                                                        final UUID invoiceItemId,
+                                                                        final LocalDate effectiveDate,
+                                                                        @Nullable final BigDecimal amount,
+                                                                        @Nullable final Currency currency,
+                                                                        final String description,
+                                                                        final String itemDetails,
+                                                                        final CallContext context,
+                                                                        final InternalCallContext internalCallContext) {
+        return new WithAccountLockAndCorrection() {
+            @Override
+            public InvoiceWithCorrection prepareInvoicesWithCorrection() throws InvoiceApiException {
+                final DefaultInvoice invoice = getInvoiceForItemAdjustment(invoiceId, currency, context);
+                if (InvoiceStatus.COMMITTED != invoice.getStatus()) {
+                    return new InvoiceWithCorrection(List.<DefaultInvoice>of(addAdjustmentItem(invoice, invoiceItemId, effectiveDate, amount, currency, description, itemDetails, internalCallContext)), null);
+                }
+
+                final CorrectionInvoice correctionInvoice = new CorrectionInvoiceBuilder(invoiceApiHelper).build(invoice, invoiceItemId, amount, currency, effectiveDate, description, itemDetails, internalCallContext);
+                if (correctionInvoice == null) {
+                    // Nothing to adjust
+                    return new InvoiceWithCorrection(List.of(), null);
+                }
+                return new InvoiceWithCorrection(List.of(correctionInvoice.getInvoice()), correctionInvoice.getDescriptor());
+            }
+        };
+    }
+
+    private DefaultInvoice getInvoiceForItemAdjustment(final UUID invoiceId, @Nullable final Currency currency, final TenantContext context) throws InvoiceApiException {
+        final DefaultInvoice invoice = getInvoiceInternal(invoiceId, context);
+        if (InvoiceStatus.VOID == invoice.getStatus()) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_VOID_UPDATED, invoice.getId());
+        }
+
+        // Check the specified currency matches the one of the existing invoice
+        if (currency != null && invoice.getCurrency() != currency) {
+            throw new InvoiceApiException(ErrorCode.CURRENCY_INVALID, currency, invoice.getCurrency());
+        }
+        return invoice;
+    }
+
+    private DefaultInvoice addAdjustmentItem(final DefaultInvoice invoice,
+                                             final UUID invoiceItemId,
+                                             final LocalDate effectiveDate,
+                                             @Nullable final BigDecimal amount,
+                                             @Nullable final Currency currency,
+                                             final String description,
+                                             final String itemDetails,
+                                             final InternalCallContext internalCallContext) throws InvoiceApiException {
+        final InvoiceItem adjustmentItem = invoiceApiHelper.createAdjustmentItem(invoice,
+                                                                                 invoiceItemId,
+                                                                                 amount,
+                                                                                 currency,
+                                                                                 effectiveDate,
+                                                                                 description,
+                                                                                 itemDetails,
+                                                                                 internalCallContext);
+        if (adjustmentItem != null) {
+            invoice.addInvoiceItem(adjustmentItem);
+        }
+        return invoice;
     }
 
     @Override

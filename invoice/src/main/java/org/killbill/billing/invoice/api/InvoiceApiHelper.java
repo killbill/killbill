@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 import javax.annotation.Nullable;
 import jakarta.inject.Inject;
@@ -37,9 +36,10 @@ import org.killbill.billing.ErrorCode;
 import org.killbill.billing.callcontext.InternalCallContext;
 import org.killbill.billing.catalog.api.Currency;
 import org.killbill.billing.invoice.InvoicePluginDispatcher;
-import org.killbill.billing.invoice.InvoicePluginDispatcher.AdditionalInvoiceItemsResult;
-import org.killbill.billing.invoice.InvoicePluginDispatcher.PriorCallResult;
+import org.killbill.billing.invoice.api.WithAccountLockAndCorrection.InvoiceWithCorrection;
+import org.killbill.billing.invoice.dao.CorrectionDescriptor;
 import org.killbill.billing.invoice.dao.ExistingInvoiceMetadata;
+import org.killbill.billing.invoice.dao.ImmutableInvoiceCreationService;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
@@ -55,22 +55,27 @@ import org.killbill.billing.util.globallocker.LockerType;
 import org.killbill.commons.locker.GlobalLock;
 import org.killbill.commons.locker.GlobalLocker;
 import org.killbill.commons.locker.LockFailedException;
-import org.killbill.commons.utils.Strings;
-
-import static org.killbill.billing.invoice.InvoiceDispatcher.INVOICE_SEQUENCE_NUMBER;
+import org.killbill.commons.utils.Preconditions;
 
 public class InvoiceApiHelper {
 
     private final InvoicePluginDispatcher invoicePluginDispatcher;
     private final InvoiceDao dao;
+    private final ImmutableInvoiceCreationService immutableInvoiceCreationService;
     private final GlobalLocker locker;
     private final InternalCallContextFactory internalCallContextFactory;
     private final InvoiceConfig invoiceConfig;
 
     @Inject
-    public InvoiceApiHelper(final InvoicePluginDispatcher invoicePluginDispatcher, final InvoiceDao dao, final GlobalLocker locker, final InvoiceConfig invoiceConfig, final InternalCallContextFactory internalCallContextFactory) {
+    public InvoiceApiHelper(final InvoicePluginDispatcher invoicePluginDispatcher,
+                            final InvoiceDao dao,
+                            final ImmutableInvoiceCreationService immutableInvoiceCreationService,
+                            final GlobalLocker locker,
+                            final InvoiceConfig invoiceConfig,
+                            final InternalCallContextFactory internalCallContextFactory) {
         this.invoicePluginDispatcher = invoicePluginDispatcher;
         this.dao = dao;
+        this.immutableInvoiceCreationService = immutableInvoiceCreationService;
         this.locker = locker;
         this.invoiceConfig = invoiceConfig;
         this.internalCallContextFactory = internalCallContextFactory;
@@ -82,74 +87,45 @@ public class InvoiceApiHelper {
                                                                     final LinkedList<PluginProperty> inputProperties,
                                                                     final boolean insertItems,
                                                                     final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
-        // Invoked by User API call
-        final LocalDate targetDate = null;
-        final List<Invoice> existingInvoices = null;
-        final boolean isRescheduled = false;
+        return dispatchToInvoicePluginsAndInsertItems(accountId, isDryRun, withAccountLock, inputProperties, insertItems, false, contextMaybeWithoutAccountId);
+    }
 
+    /**
+     * Same as above, with the immutable mode captured by the caller, which selects the immutable persistence.
+     * <p>
+     * Steps: plugin execution start (priorCall), account lock, preparation (exactly one call: prepareInvoicesWithCorrection for a
+     * {@link WithAccountLockAndCorrection}, prepareInvoices otherwise), invoice plugins, persistence in one transaction, lock release,
+     * plugin execution completion. A prepared correction invoice is persisted with its descriptor (immutable mode only).
+     */
+    public List<InvoiceItem> dispatchToInvoicePluginsAndInsertItems(final UUID accountId,
+                                                                    final boolean isDryRun,
+                                                                    final WithAccountLock withAccountLock,
+                                                                    final LinkedList<PluginProperty> inputProperties,
+                                                                    final boolean insertItems,
+                                                                    final boolean immutableMode,
+                                                                    final CallContext contextMaybeWithoutAccountId) throws InvoiceApiException {
         final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, contextMaybeWithoutAccountId);
         final CallContext context = internalCallContextFactory.createCallContext(internalCallContext);
 
-        // Keep track of properties as they can be updated by plugins at each call
-        Iterable<PluginProperty> pluginProperties = inputProperties;
-
-        final PriorCallResult priorCallResult = invoicePluginDispatcher.priorCall(targetDate, existingInvoices, isDryRun, isRescheduled, context, pluginProperties, internalCallContext);
-        if (priorCallResult.getRescheduleDate() != null) {
-            throw new InvoiceApiException(ErrorCode.INVOICE_PLUGIN_API_ABORTED, "delayed scheduling is unsupported for API calls");
-        }
-
-        pluginProperties = priorCallResult.getPluginProperties();
+        final InvoicePluginExecution pluginExecution = startPluginExecution(isDryRun, inputProperties, context, internalCallContext);
 
         boolean success = false;
         GlobalLock lock = null;
         Iterable<DefaultInvoice> invoicesForPlugins = null;
         try {
-            lock = locker.lockWithNumberOfTries(LockerType.ACCNT_INV_PAY.toString(), accountId.toString(), invoiceConfig.getMaxGlobalLockRetries());
+            lock = lockAccount(accountId);
 
-            invoicesForPlugins = withAccountLock.prepareInvoices();
+            final InvoiceWithCorrection preparedInvoices = prepareInvoices(withAccountLock);
+            invoicesForPlugins = preparedInvoices.invoices();
+            final CorrectionDescriptor correctionDescriptor = preparedInvoices.descriptor();
+            Preconditions.checkState(correctionDescriptor == null || (insertItems && immutableMode),
+                                     "A correction invoice is only persisted (insertItems) in immutable mode: " + correctionDescriptor);
 
             if (insertItems) {
-                final List<InvoiceModelDao> invoiceModelDaos = new LinkedList<InvoiceModelDao>();
-                for (final DefaultInvoice invoiceForPlugin : invoicesForPlugins) {
+                final List<InvoiceModelDao> invoiceModelDaos = pluginExecution.updateInvoices(invoicesForPlugins);
+                final ExistingInvoiceMetadata existingInvoiceMetadata = loadExistingInvoiceMetadata(invoicesForPlugins, internalCallContext);
 
-                    // Call plugin(s)
-                    final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoiceForPlugin, isDryRun, context, pluginProperties, targetDate, existingInvoices, isRescheduled, internalCallContext);
-                    // Could be a bit weird for a plugin to keep updating properties for each invoice
-                    pluginProperties = itemsResult.getPluginProperties();
-
-                    // Transformation to InvoiceModelDao
-                    final InvoiceModelDao invoiceModelDao = new InvoiceModelDao(invoiceForPlugin);
-
-                    final PluginProperty invoiceSequenceNumber = StreamSupport.stream(pluginProperties.spliterator(), false)
-                                                                              .filter(pp -> INVOICE_SEQUENCE_NUMBER.equals(pp.getKey()))
-                                                                              .findFirst()
-                                                                              .orElse(null);
-                    if (invoiceSequenceNumber != null && !Strings.isNullOrEmpty(invoiceSequenceNumber.getValue().toString())) {
-                        invoiceModelDao.setInvoiceNumber(Integer.valueOf(invoiceSequenceNumber.getValue().toString()));
-                    }
-
-                    final List<InvoiceItem> invoiceItems = invoiceForPlugin.getInvoiceItems();
-                    final List<InvoiceItemModelDao> invoiceItemModelDaos = toInvoiceItemModelDao(invoiceItems);
-                    invoiceModelDao.addInvoiceItems(invoiceItemModelDaos);
-
-                    // Keep track of modified invoices
-                    invoiceModelDaos.add(invoiceModelDao);
-                }
-
-                final List<Invoice> invoices = new LinkedList<>();
-                for (final Invoice invoice : invoicesForPlugins) {
-                    try {
-                        final Invoice invoiceFromDB = new DefaultInvoice(dao.getById(invoice.getId(), internalCallContext));
-                        if (invoiceFromDB != null) {
-                            invoices.add(invoiceFromDB);
-                        }
-                    } catch (final InvoiceApiException e) { //invoice not present in DB, do nothing
-                    }
-                }
-
-                final ExistingInvoiceMetadata existingInvoiceMetadata = new ExistingInvoiceMetadata(invoices);
-
-                final List<InvoiceItemModelDao> createdInvoiceItems = dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
+                final List<InvoiceItemModelDao> createdInvoiceItems = createInvoices(invoiceModelDaos, correctionDescriptor, existingInvoiceMetadata, immutableMode, internalCallContext);
                 success = true;
 
                 return fromInvoiceItemModelDao(createdInvoiceItems);
@@ -157,22 +133,64 @@ public class InvoiceApiHelper {
                 success = true;
                 return Collections.emptyList();
             }
-        } catch (final LockFailedException e) {
-            throw new InvoiceApiException(e, ErrorCode.UNEXPECTED_ERROR, "Failed to process invoice items: failed to acquire lock");
         } finally {
             if (lock != null) {
                 lock.release();
             }
+            pluginExecution.complete(success, invoicesForPlugins);
+        }
+    }
 
-            if (success) {
-                for (final Invoice invoiceForPlugin : invoicesForPlugins) {
-                    final DefaultInvoice refreshedInvoice = new DefaultInvoice(dao.getById(invoiceForPlugin.getId(), internalCallContext));
-                    invoicePluginDispatcher.onSuccessCall(targetDate, refreshedInvoice, existingInvoices, isDryRun, isRescheduled, context, pluginProperties, internalCallContext);
+    // The only call to the preparation: the inherited prepareInvoices() of a WithAccountLockAndCorrection would drop the descriptor
+    private static InvoiceWithCorrection prepareInvoices(final WithAccountLock withAccountLock) throws InvoiceApiException {
+        if (withAccountLock instanceof WithAccountLockAndCorrection) {
+            return ((WithAccountLockAndCorrection) withAccountLock).prepareInvoicesWithCorrection();
+        }
+        return new InvoiceWithCorrection(withAccountLock.prepareInvoices(), null);
+    }
+
+    private List<InvoiceItemModelDao> createInvoices(final List<InvoiceModelDao> invoiceModelDaos,
+                                                     @Nullable final CorrectionDescriptor correctionDescriptor,
+                                                     final ExistingInvoiceMetadata existingInvoiceMetadata,
+                                                     final boolean immutableMode,
+                                                     final InternalCallContext internalCallContext) throws InvoiceApiException {
+        if (immutableMode) {
+            return immutableInvoiceCreationService.createInvoices(invoiceModelDaos, correctionDescriptor, existingInvoiceMetadata, internalCallContext);
+        }
+        // The preparation invariant (checked before the invoice plugins) guarantees there is no correction descriptor here
+        return dao.createInvoices(invoiceModelDaos, null, Collections.emptySet(), null, existingInvoiceMetadata, true, internalCallContext);
+    }
+
+    // Starts the invoice plugin protocol of one API operation (priorCall). The caller must complete it.
+    private InvoicePluginExecution startPluginExecution(final boolean isDryRun,
+                                                       final Iterable<PluginProperty> inputProperties,
+                                                       final CallContext context,
+                                                       final InternalCallContext internalCallContext) throws InvoiceApiException {
+        return InvoicePluginExecution.start(invoicePluginDispatcher, dao, isDryRun, inputProperties, context, internalCallContext);
+    }
+
+    // Takes the account lock shared by the invoice and payment operations. The caller must release it.
+    private GlobalLock lockAccount(final UUID accountId) throws InvoiceApiException {
+        try {
+            return locker.lockWithNumberOfTries(LockerType.ACCNT_INV_PAY.toString(), accountId.toString(), invoiceConfig.getMaxGlobalLockRetries());
+        } catch (final LockFailedException e) {
+            throw new InvoiceApiException(e, ErrorCode.UNEXPECTED_ERROR, "Failed to process invoice items: failed to acquire lock");
+        }
+    }
+
+    // State on disk of the supplied invoices (those not on disk yet are skipped), to be handed to the invoice persistence
+    private ExistingInvoiceMetadata loadExistingInvoiceMetadata(final Iterable<? extends Invoice> invoicesForPlugins, final InternalCallContext internalCallContext) {
+        final List<Invoice> invoices = new LinkedList<>();
+        for (final Invoice invoice : invoicesForPlugins) {
+            try {
+                final Invoice invoiceFromDB = new DefaultInvoice(dao.getById(invoice.getId(), internalCallContext));
+                if (invoiceFromDB != null) {
+                    invoices.add(invoiceFromDB);
                 }
-            } else {
-                invoicePluginDispatcher.onFailureCall(targetDate, null, existingInvoices, isDryRun, isRescheduled, context, pluginProperties, internalCallContext);
+            } catch (final InvoiceApiException e) { //invoice not present in DB, do nothing
             }
         }
+        return new ExistingInvoiceMetadata(invoices);
     }
 
     /**
@@ -259,15 +277,9 @@ public class InvoiceApiHelper {
                                           InvoiceItemType.ITEM_ADJ);
     }
 
-    private List<InvoiceItem> fromInvoiceItemModelDao(final Collection<InvoiceItemModelDao> invoiceItemModelDaos) {
+    private static List<InvoiceItem> fromInvoiceItemModelDao(final Collection<InvoiceItemModelDao> invoiceItemModelDaos) {
         return invoiceItemModelDaos.stream()
                 .map(InvoiceItemFactory::fromModelDao)
-                .collect(Collectors.toUnmodifiableList());
-    }
-
-    private List<InvoiceItemModelDao> toInvoiceItemModelDao(final Collection<InvoiceItem> invoiceItems) {
-        return invoiceItems.stream()
-                .map(InvoiceItemModelDao::new)
                 .collect(Collectors.toUnmodifiableList());
     }
 }
