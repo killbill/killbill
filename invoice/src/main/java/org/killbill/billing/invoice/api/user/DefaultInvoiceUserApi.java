@@ -62,9 +62,11 @@ import org.killbill.billing.invoice.api.InvoiceUserApi;
 import org.killbill.billing.invoice.api.WithAccountLock;
 import org.killbill.billing.invoice.api.WithAccountLockAndCorrection;
 import org.killbill.billing.invoice.calculator.InvoiceCalculatorUtils;
+import org.killbill.billing.invoice.dao.ImmutabilityGuard;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceItemModelDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
+import org.killbill.billing.invoice.dao.WriteKind;
 import org.killbill.billing.invoice.model.CreditAdjInvoiceItem;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.SearchInvoice;
@@ -845,11 +847,15 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     public void voidInvoice(final UUID invoiceId, final CallContext context) throws InvoiceApiException {
 
         final UUID accountId = getInvoiceInternal(invoiceId, context).getAccountId();
+        // Captured once, at the logical operation entry
+        final boolean immutableMode = invoiceConfig.isCommittedInvoiceImmutable(internalCallContextFactory.createInternalTenantContext(invoiceId, ObjectType.INVOICE, context));
         final WithAccountLock withAccountLock = new WithAccountLock() {
             @Override
             public Iterable<DefaultInvoice> prepareInvoices() throws InvoiceApiException {
                 final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(invoiceId, ObjectType.INVOICE, context);
                 final InvoiceModelDao rawInvoice = dao.getById(invoiceId, true, internalCallContext);
+                // Before the legacy restrictions, so that the error does not depend on the settlement state of the invoice
+                ImmutabilityGuard.assertWritable(rawInvoice, WriteKind.VOID, immutableMode);
                 if (rawInvoice.getStatus() == InvoiceStatus.COMMITTED) {
                     checkInvoiceNotRepaired(rawInvoice);
                     checkInvoiceDoesContainUsedGeneratedCredit(accountId, rawInvoice, context);
