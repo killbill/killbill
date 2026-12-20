@@ -66,7 +66,7 @@ public class InvoiceBatchWriter {
      * Creates the invoice if items reference it and it does not exist yet (with its billing events and sequence number custom field),
      * or updates the status (DRAFT to COMMITTED) and target date of an existing one. Shell invoices are not written.
      * <p>
-     * Extracted from the per-invoice block of {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L491-L537">original source</a>). That method keeps its signature and now
+     * Extracted from the per-invoice block of {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L491-L537">original source</a>). That method keeps its signature and now
      * calls this step; the immutable creation service calls it too. Behavior-preserving changes only: the call state (group id,
      * created/updated invoices) lives in {@link InvoiceBatch}, and {@code createAndRefresh(...)} became the equivalent
      * {@code invoiceSqlDao.create(...)}.
@@ -132,7 +132,7 @@ public class InvoiceBatchWriter {
      * {@link WriteKind#ADD_ITEM} when it does not exist yet, {@link WriteKind#UPDATE_ITEM_AMOUNT} when an existing item may be rewritten,
      * {@code null} when it is left unchanged.
      * <p>
-     * Extracted, with {@link #writeItem}, from the item loop of {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L539-L555">original source</a>). The decision is
+     * Extracted, with {@link #writeItem}, from the item loop of {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L539-L555">original source</a>). The decision is
      * returned instead of executed so that the immutable creation service can apply its guard between the two, at the same point as
      * the #2332 checkpoint (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L626-L643">checkpoint</a>). Callers must classify and write one item at a time to keep the
      * original lookup/write interleaving.
@@ -179,7 +179,7 @@ public class InvoiceBatchWriter {
 
     /**
      * Verifies that the invoices referenced through the input items, other than the input invoices, exist. Extracted unchanged
-     * from {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L575-L581">original source</a>).
+     * from {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L575-L581">original source</a>).
      */
     void verifyReferencedInvoicesExist(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                                        final InvoiceBatch batch,
@@ -195,7 +195,7 @@ public class InvoiceBatchWriter {
 
     /**
      * Bulk inserts the queued items (with the ITEM_ADJ validation of {@link InvoiceItemWriter}). Extracted unchanged from
-     * {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L584-L585">original source</a>).
+     * {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L584-L585">original source</a>).
      */
     void insertNewItems(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                         final InvoiceBatch batch,
@@ -204,7 +204,7 @@ public class InvoiceBatchWriter {
     }
 
     /**
-     * Extracted unchanged from {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L601-L604">original source</a>).
+     * Extracted unchanged from {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L601-L604">original source</a>).
      */
     void createTrackingIds(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                            @Nullable final Set<InvoiceTrackingModelDao> trackingIds,
@@ -216,7 +216,7 @@ public class InvoiceBatchWriter {
     }
 
     /**
-     * Extracted unchanged from {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L606-L617">original source</a>).
+     * Extracted unchanged from {@link DefaultInvoiceDao}'s {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L606-L617">original source</a>).
      *
      * @return the reloaded items inserted by this call, or null if not requested
      */
@@ -240,7 +240,7 @@ public class InvoiceBatchWriter {
     }
 
     /**
-     * Moved unchanged from {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1706-L1720">original source</a>); the DAO method was removed.
+     * Moved unchanged from {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1706-L1720">original source</a>); the DAO method was removed.
      */
     private static boolean checkAgainstExistingInvoiceItemState(final InvoiceItemModelDao existingInvoiceItem, final InvoiceItemModelDao inputInvoiceItem) {
         boolean itemShouldBeUpdated = false;

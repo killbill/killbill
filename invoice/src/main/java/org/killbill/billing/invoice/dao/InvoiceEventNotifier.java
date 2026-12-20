@@ -50,7 +50,7 @@ public class InvoiceEventNotifier {
     }
 
     /**
-     * Moved unchanged from {@link DefaultInvoiceDao}'s {@code notifyBusOfInvoiceCreation(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1419-L1434">original source</a>).
+     * Moved unchanged from {@link DefaultInvoiceDao}'s {@code notifyBusOfInvoiceCreation(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1419-L1434">original source</a>).
      * The DAO method was removed so that both creation paths post the same event.
      */
     public void notifyBusOfInvoiceCreation(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory, final InvoiceModelDao invoice, final InternalCallContext context) {
@@ -71,7 +71,7 @@ public class InvoiceEventNotifier {
     }
 
     /**
-     * Moved unchanged from {@link DefaultInvoiceDao}'s {@code notifyBusOfInvoiceAdjustment(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1277-L1290">original source</a>).
+     * Moved unchanged from {@link DefaultInvoiceDao}'s {@code notifyBusOfInvoiceAdjustment(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1277-L1290">original source</a>).
      * The DAO method was removed.
      */
     public void notifyBusOfInvoiceAdjustment(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
@@ -90,7 +90,7 @@ public class InvoiceEventNotifier {
     }
 
     /**
-     * Moved unchanged from {@link DefaultInvoiceDao}'s {@code notifyBusOfInvoicePayment(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1292-L1333">original source</a>).
+     * Moved unchanged from {@link DefaultInvoiceDao}'s {@code notifyBusOfInvoicePayment(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1292-L1333">original source</a>).
      * The DAO method was removed; its callers (payments, chargebacks, refunds) now call this component.
      */
     public void notifyBusOfInvoicePayment(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,

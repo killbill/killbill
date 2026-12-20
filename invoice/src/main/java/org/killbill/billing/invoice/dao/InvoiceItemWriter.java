@@ -39,7 +39,7 @@ public class InvoiceItemWriter {
                                                                                              InvoiceItemType.PARENT_SUMMARY);
 
     /**
-     * Moved from {@link DefaultInvoiceDao}'s {@code createInvoiceItemFromTransaction(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1335-L1341">original source</a>);
+     * Moved from {@link DefaultInvoiceDao}'s {@code createInvoiceItemFromTransaction(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1335-L1341">original source</a>);
      * the DAO method was removed so that the DAO and the immutable creation service share it. The inherited
      * {@code createAndRefresh(...)} call became the equivalent {@code invoiceItemSqlDao.create(...)} (this class is not an
      * {@code EntityDaoBase}; its result was unused).
@@ -53,7 +53,7 @@ public class InvoiceItemWriter {
     }
 
     /**
-     * Moved from {@link DefaultInvoiceDao}'s {@code createInvoiceItemsFromTransaction(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1343-L1351">original source</a>);
+     * Moved from {@link DefaultInvoiceDao}'s {@code createInvoiceItemsFromTransaction(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1343-L1351">original source</a>);
      * the DAO method was removed. The inherited {@code bulkCreate(...)} call is inlined with the same branches.
      */
     public void createInvoiceItemsFromTransaction(final InvoiceItemSqlDao invoiceItemSqlDao,
@@ -74,7 +74,7 @@ public class InvoiceItemWriter {
     }
 
     /**
-     * Moved unchanged from {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1353-L1360">original source</a>); the DAO method was removed.
+     * Moved unchanged from {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1353-L1360">original source</a>); the DAO method was removed.
      */
     private void validateInvoiceItemToBeAdjustedIfNeeded(final InvoiceItemSqlDao invoiceItemSqlDao, final InvoiceItemModelDao invoiceItemModelDao, final InternalCallContext context) throws InvoiceApiException {
         // There is no efficient way to retrieve an invoice item given an ID today (and invoice plugins can put item adjustments
@@ -86,7 +86,7 @@ public class InvoiceItemWriter {
     }
 
     /**
-     * Moved unchanged from {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1362-L1370">original source</a>); the DAO method was removed.
+     * Moved unchanged from {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1362-L1370">original source</a>); the DAO method was removed.
      */
     private void validateInvoiceItemToBeAdjusted(final InvoiceItemSqlDao invoiceItemSqlDao, final InvoiceItemModelDao invoiceItemModelDao, final InternalCallContext context) throws InvoiceApiException {
         Preconditions.checkNotNull(invoiceItemModelDao.getLinkedItemId(), "LinkedItemId cannot be null for ITEM_ADJ item: " + invoiceItemModelDao);

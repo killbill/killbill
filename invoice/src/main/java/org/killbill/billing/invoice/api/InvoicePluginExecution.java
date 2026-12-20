@@ -50,7 +50,7 @@ import static org.killbill.billing.invoice.InvoiceDispatcher.INVOICE_SEQUENCE_NU
  * the calling service owns these steps and calls {@link #complete} exactly once, from its finally block, after the lock release.
  * <p>
  * Extracted from the plugin calls of {@link InvoiceApiHelper}'s {@code dispatchToInvoicePluginsAndInsertItems(...)}
- * (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L79-L176">original source</a>), which keeps its signature and now uses this class. The API-call constants and the plugin property hand-over are unchanged.
+ * (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L79-L176">original source</a>), which keeps its signature and now uses this class. The API-call constants and the plugin property hand-over are unchanged.
  */
 public final class InvoicePluginExecution {
 
@@ -84,7 +84,7 @@ public final class InvoicePluginExecution {
     }
 
     /**
-     * Calls priorCall. Nothing has to be completed if this throws. Extracted unchanged (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L96-L101">original source</a>).
+     * Calls priorCall. Nothing has to be completed if this throws. Extracted unchanged (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L96-L101">original source</a>).
      *
      * @throws InvoiceApiException INVOICE_PLUGIN_API_ABORTED if a plugin aborts or reschedules (unsupported for API calls)
      */
@@ -104,7 +104,7 @@ public final class InvoicePluginExecution {
     /**
      * Hands each invoice to the plugins (which may add items to it) and converts the result for persistence,
      * applying the INVOICE_SEQUENCE_NUMBER property if a plugin set it. Extracted from the plugin loop
-     * (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L113-L137">original source</a>).
+     * (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L113-L137">original source</a>).
      */
     public List<InvoiceModelDao> updateInvoices(final Iterable<DefaultInvoice> invoicesForPlugins) throws InvoiceApiException {
         final List<InvoiceModelDao> invoiceModelDaos = new LinkedList<InvoiceModelDao>();
@@ -139,7 +139,7 @@ public final class InvoicePluginExecution {
     /**
      * On success, calls onSuccessCall for each invoice handed to the plugins, refreshed from disk; otherwise calls onFailureCall once.
      *
-     * Extracted from the original finally block (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L167-L174">original source</a>). New: the guard against a second call.
+     * Extracted from the original finally block (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L167-L174">original source</a>). New: the guard against a second call.
      *
      * @param invoicesForPlugins the invoices handed to the plugins, required on success
      */
@@ -158,7 +158,7 @@ public final class InvoicePluginExecution {
     }
 
     /**
-     * Moved unchanged (made static) from {@link InvoiceApiHelper} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L252-L256">original source</a>), which no longer uses it.
+     * Moved unchanged (made static) from {@link InvoiceApiHelper} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L252-L256">original source</a>), which no longer uses it.
      */
     private static List<InvoiceItemModelDao> toInvoiceItemModelDao(final Collection<InvoiceItem> invoiceItems) {
         return invoiceItems.stream()

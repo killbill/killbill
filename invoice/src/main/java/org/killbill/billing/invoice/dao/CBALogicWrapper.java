@@ -35,7 +35,7 @@ import org.killbill.commons.utils.collect.Sets;
  * Runs the CBA logic within the caller's transaction. The runCBALogicWithNotificationEvents methods also post an adjustment event
  * for each modified invoice; runCBALogic returns the modified invoices and lets the caller post the events. One instance per use.
  * <p>
- * Moved from the private inner class {@code CBALogicWrapper} of {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1634-L1686">original source</a>),
+ * Moved from the private inner class {@code CBALogicWrapper} of {@link DefaultInvoiceDao} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1634-L1686">original source</a>),
  * which was removed so that the immutable creation service can share it. The runCBALogicWithNotificationEvents overloads and
  * the runCBALogicWith* helpers are unchanged, except that the DAO's event method is now {@link InvoiceEventNotifier}'s.
  */

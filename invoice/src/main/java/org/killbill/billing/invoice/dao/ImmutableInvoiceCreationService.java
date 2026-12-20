@@ -105,9 +105,6 @@ public class ImmutableInvoiceCreationService {
      * persisted item (see {@code assertCorrectionItemWrite}), and the correction's creation event amount and credit are computed from
      * its own new items only.
      * <p>
-     * Replaces the #2332 mode overload of {@link DefaultInvoiceDao}'s {@code createInvoices(...)} with {@code immutableMode=true}
-     * (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L450-L468">checkpoint</a>) and its correction-descriptor overload
-     * (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L470-L487">checkpoint</a>), which were removed; the legacy overload is unchanged.
      *
      * @param correctionDescriptor null for an ordinary creation
      */
@@ -153,7 +150,7 @@ public class ImmutableInvoiceCreationService {
      * <p>
      * Immutable-mode counterpart of the #2332 {@link DefaultInvoiceDao} methods {@code createInvoicesInTransaction(...)} and
      * {@code createInvoicesFromTransaction(...)} (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L489-L715">checkpoint</a>), which were removed. It runs the same
-     * steps as the original {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L439-L620">original source</a>), now through
+     * steps as the original {@code createInvoices(...)} (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L439-L620">original source</a>), now through
      * {@link InvoiceBatchWriter}, with the checkpoint's immutability guard (always on) and correction-invoice check. API-created
      * invoices carry no billing events, tracking ids or future notifications, so those steps are omitted.
      */

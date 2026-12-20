@@ -37,8 +37,8 @@ import org.killbill.billing.util.entity.dao.EntitySqlDaoWrapperFactory;
  * Holds no transaction and posts nothing.
  * <p>
  * Extracted from the local state of {@link DefaultInvoiceDao}'s {@code createInvoices(...)}: the tracking sets and referenced
- * invoices (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L446-L462">source</a>), the metadata, item list and group id (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L480-L499">source</a>) and the
- * inputs of the optimized CBA path (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L591-L596">source</a>). That method keeps its signature and now uses this class.
+ * invoices (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L446-L462">source</a>), the metadata, item list and group id (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L480-L499">source</a>) and the
+ * inputs of the optimized CBA path (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L591-L596">source</a>). That method keeps its signature and now uses this class.
  * Behavior-preserving changes: {@code allInvoiceIds} is named {@code invoiceIdsWithNewItems}, and {@code inputInvoicesById} is
  * filled up front instead of during the loop (it is only read after the loop).
  */

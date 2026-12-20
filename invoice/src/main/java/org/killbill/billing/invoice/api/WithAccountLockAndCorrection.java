@@ -26,9 +26,6 @@ import org.killbill.billing.invoice.model.DefaultInvoice;
  * The invoices and the correction identity are returned together, by one call. InvoiceApiHelper recognizes this interface and calls
  * {@link #prepareInvoicesWithCorrection()} only, so that the descriptor is never discarded.
  * <p>
- * Replaces the #2332 default {@code getCorrectionDescriptor()} of {@link WithAccountLock}
- * (<a href="https://github.com/killbill/killbill/blob/f31559f8e21451e324e494ced99cbb04c1e9dbf9/invoice/src/main/java/org/killbill/billing/invoice/api/WithAccountLock.java#L27-L32">checkpoint</a>),
- * which was removed: that value was set as a side effect of {@code prepareInvoices()} and read afterwards.
  */
 public interface WithAccountLockAndCorrection extends WithAccountLock {
 

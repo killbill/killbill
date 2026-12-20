@@ -55,7 +55,7 @@ public class InvoiceNotificationScheduler {
 
     /**
      * Moved unchanged (renamed) from {@link DefaultInvoiceDao}'s {@code notifyOfFutureBillingEvents(...)}
-     * (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1247-L1275">original source</a>); the DAO method was removed so that both creation paths share it.
+     * (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1247-L1275">original source</a>); the DAO method was removed so that both creation paths share it.
      */
     void scheduleFutureBillingEvents(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                                      final UUID accountId,
@@ -89,7 +89,7 @@ public class InvoiceNotificationScheduler {
 
     /**
      * Moved unchanged (renamed) from {@link DefaultInvoiceDao}'s {@code notifyOfParentInvoiceCreation(...)}
-     * (<a href="https://github.com/killbill/killbill/blob/5c549cbfbb0a961cca8c63b2a6c35fcc974cb2e9/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1436-L1447">original source</a>); the DAO method was removed.
+     * (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/dao/DefaultInvoiceDao.java#L1436-L1447">original source</a>); the DAO method was removed.
      */
     void scheduleParentInvoiceCommitment(final EntitySqlDaoWrapperFactory entitySqlDaoWrapperFactory,
                                          final InvoiceModelDao parentInvoice,
