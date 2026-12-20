@@ -35,6 +35,7 @@ import org.killbill.billing.invoice.api.user.DefaultInvoiceUserApi;
 import org.killbill.billing.invoice.config.MultiTenantInvoiceConfig;
 import org.killbill.billing.invoice.dao.CBADao;
 import org.killbill.billing.invoice.dao.DefaultInvoiceDao;
+import org.killbill.billing.invoice.dao.ImmutableInvoiceCreationService;
 import org.killbill.billing.invoice.dao.InvoiceBatchWriter;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceDaoHelper;
@@ -83,6 +84,8 @@ public class DefaultInvoiceModule extends KillBillModule implements InvoiceModul
         bind(InvoiceItemWriter.class).asEagerSingleton();
         bind(InvoiceBatchWriter.class).asEagerSingleton();
         bind(InvoiceNotificationScheduler.class).asEagerSingleton();
+        // Owns its transactions (immutable committed invoices)
+        bind(ImmutableInvoiceCreationService.class).asEagerSingleton();
     }
 
     @Override

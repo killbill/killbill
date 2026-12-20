@@ -67,6 +67,10 @@ public interface InvoiceSqlDao extends EntitySqlDao<InvoiceModelDao, Invoice> {
                                    @SmartBindBean final InternalCallContext context);
 
     @SqlQuery
+    InvoiceModelDao getInvoiceForUpdate(@Bind("id") String invoiceId,
+                                        @SmartBindBean final InternalCallContext context);
+
+    @SqlQuery
     InvoiceModelDao getParentDraftInvoice(@Bind("accountId") final String parentAccountId,
                                           @SmartBindBean final InternalTenantContext context);
 
