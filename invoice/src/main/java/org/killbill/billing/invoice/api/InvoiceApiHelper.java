@@ -124,7 +124,7 @@ public class InvoiceApiHelper {
             if (insertItems) {
                 // Copied before the plugins see the prepared correction invoice
                 final ExpectedAdjustments expectedAdjustments = correctionDescriptor != null ? ExpectedAdjustments.of(invoicesForPlugins) : null;
-                final List<InvoiceModelDao> invoiceModelDaos = pluginExecution.updateInvoices(invoicesForPlugins);
+                final List<InvoiceModelDao> invoiceModelDaos = pluginExecution.updateInvoices(invoicesForPlugins, immutableMode);
                 if (expectedAdjustments != null) {
                     expectedAdjustments.assertUnchangedByPlugins(invoiceModelDaos);
                 }

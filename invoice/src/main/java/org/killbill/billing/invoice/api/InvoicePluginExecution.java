@@ -106,12 +106,12 @@ public final class InvoicePluginExecution {
      * applying the INVOICE_SEQUENCE_NUMBER property if a plugin set it. Extracted from the plugin loop
      * (<a href="https://github.com/killbill/killbill/blob/ff0dfcf7d5406ae31ab88e87e5754ed940f36e36/invoice/src/main/java/org/killbill/billing/invoice/api/InvoiceApiHelper.java#L113-L137">original source</a>).
      */
-    public List<InvoiceModelDao> updateInvoices(final Iterable<DefaultInvoice> invoicesForPlugins) throws InvoiceApiException {
+    public List<InvoiceModelDao> updateInvoices(final Iterable<DefaultInvoice> invoicesForPlugins, final boolean immutableMode) throws InvoiceApiException {
         final List<InvoiceModelDao> invoiceModelDaos = new LinkedList<InvoiceModelDao>();
         for (final DefaultInvoice invoiceForPlugin : invoicesForPlugins) {
 
             // Call plugin(s)
-            final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoiceForPlugin, isDryRun, callContext, pluginProperties, TARGET_DATE, EXISTING_INVOICES, IS_RESCHEDULED, internalCallContext);
+            final AdditionalInvoiceItemsResult itemsResult = invoicePluginDispatcher.updateOriginalInvoiceWithPluginInvoiceItems(invoiceForPlugin, isDryRun, callContext, pluginProperties, TARGET_DATE, EXISTING_INVOICES, IS_RESCHEDULED, immutableMode, internalCallContext);
             // Could be a bit weird for a plugin to keep updating properties for each invoice
             pluginProperties = itemsResult.getPluginProperties();
 

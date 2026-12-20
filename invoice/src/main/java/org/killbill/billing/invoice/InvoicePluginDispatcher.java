@@ -46,6 +46,9 @@ import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
+import org.killbill.billing.invoice.api.InvoiceStatus;
+import org.killbill.billing.invoice.dao.InvoiceDao;
+import org.killbill.billing.invoice.dao.InvoiceModelDao;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.DefaultInvoiceItem;
 import org.killbill.billing.invoice.model.DefaultInvoiceItem.Builder;
@@ -83,12 +86,15 @@ public class InvoicePluginDispatcher {
 
     private final OSGIServiceRegistration<InvoicePluginApi> pluginRegistry;
     private final InvoiceConfig invoiceConfig;
+    private final InvoiceDao dao;
 
     @Inject
     public InvoicePluginDispatcher(final OSGIServiceRegistration<InvoicePluginApi> pluginRegistry,
-                                   final InvoiceConfig invoiceConfig) {
+                                   final InvoiceConfig invoiceConfig,
+                                   final InvoiceDao dao) {
         this.pluginRegistry = pluginRegistry;
         this.invoiceConfig = invoiceConfig;
+        this.dao = dao;
     }
 
     public static final class PriorCallResult {
@@ -328,6 +334,21 @@ public class InvoicePluginDispatcher {
                                                                						final List<Invoice> existingInvoices,
                                                                						final boolean isRescheduled,
                                                                						final InternalTenantContext tenantContext) throws InvoiceApiException {
+        return updateOriginalInvoiceWithPluginInvoiceItems(originalInvoice, isDryRun, callContext, pluginProperties, targetDate, existingInvoices, isRescheduled, false, tenantContext);
+    }
+
+    /**
+     * Same as above, with the immutable mode captured by the caller: when on, items that would modify another COMMITTED invoice are refused.
+     */
+    public AdditionalInvoiceItemsResult updateOriginalInvoiceWithPluginInvoiceItems(final DefaultInvoice originalInvoice,
+                                                                                    final boolean isDryRun,
+                                                                                    final CallContext callContext,
+                                                                                    final Iterable<PluginProperty> pluginProperties,
+                                                                                    final LocalDate targetDate,
+                                                                                    final List<Invoice> existingInvoices,
+                                                                                    final boolean isRescheduled,
+                                                                                    final boolean immutableMode,
+                                                                                    final InternalTenantContext tenantContext) throws InvoiceApiException {
         log.debug("Invoking invoice plugins getAdditionalInvoiceItems: isDryRun='{}', originalInvoice='{}'", isDryRun, originalInvoice);
 
         final Collection<InvoicePluginApi> invoicePlugins = getInvoicePlugins(tenantContext).values();
@@ -357,7 +378,9 @@ public class InvoicePluginDispatcher {
                         final InvoiceItem sanitizedInvoiceItem = validateAndSanitizeInvoiceItemFromPlugin(originalInvoice.getId(),
                                                                                                           invoiceItemsByItemId,
                                                                                                           additionalInvoiceItem,
-                                                                                                          invoicePlugin);
+                                                                                                          invoicePlugin,
+                                                                                                          immutableMode,
+                                                                                                          tenantContext);
                         additionalInvoiceItems.add(sanitizedInvoiceItem);
                     }
                     invoiceUpdated = updateOriginalInvoiceWithPluginInvoiceItems(originalInvoice, additionalInvoiceItems) || invoiceUpdated;
@@ -385,7 +408,7 @@ public class InvoicePluginDispatcher {
         return true;
     }
 
-    private InvoiceItem validateAndSanitizeInvoiceItemFromPlugin(final UUID originalInvoiceId, final Map<UUID, InvoiceItem> invoiceItemsByItemId, final InvoiceItem additionalInvoiceItem, final InvoicePluginApi invoicePlugin) throws InvoiceApiException {
+    private InvoiceItem validateAndSanitizeInvoiceItemFromPlugin(final UUID originalInvoiceId, final Map<UUID, InvoiceItem> invoiceItemsByItemId, final InvoiceItem additionalInvoiceItem, final InvoicePluginApi invoicePlugin, final boolean immutableMode, final InternalTenantContext tenantContext) throws InvoiceApiException {
         final InvoiceItem existingItem = invoiceItemsByItemId.get(additionalInvoiceItem.getId());
 
         if (!ALLOWED_INVOICE_ITEM_TYPES.contains(additionalInvoiceItem.getInvoiceItemType()) && existingItem == null) {
@@ -396,6 +419,9 @@ public class InvoicePluginDispatcher {
         final UUID invoiceId = Objects.requireNonNullElse(
                 mutableField("invoiceId", (existingItem != null ? existingItem.getInvoiceId() : null), additionalInvoiceItem.getInvoiceId(), invoicePlugin),
                 originalInvoiceId);
+        if (immutableMode) {
+            assertNoOtherCommittedInvoiceIsModified(originalInvoiceId, invoiceId, tenantContext);
+        }
         final UUID additionalInvoiceId = Objects.requireNonNullElse(additionalInvoiceItem.getId(), UUIDs.randomUUID());
         final InvoiceItemCatalogBase tmp = new InvoiceItemCatalogBase(additionalInvoiceId,
                                                                       mutableField("createdDate", existingItem != null ? existingItem.getCreatedDate() : null, additionalInvoiceItem.getCreatedDate(), invoicePlugin),
@@ -437,6 +463,26 @@ public class InvoicePluginDispatcher {
                 // None of the other types extend InvoiceItemCatalogBase so we return item as-is
                 // As long as there is no explicit cast to the expected type this works
                 return tmp;
+        }
+    }
+
+    // FIXME-2332 : ask whether we need to also refuse a plugin item that keeps the invoice being built as invoiceId but reuses
+    //  the id of an item persisted on another COMMITTED invoice (the legacy writer would update that item in place).
+    //  Not required by the ticket (point 3 only covers the supplied invoiceId).
+    private void assertNoOtherCommittedInvoiceIsModified(final UUID originalInvoiceId, final UUID suppliedInvoiceId, final InternalTenantContext tenantContext) throws InvoiceApiException {
+        if (originalInvoiceId.equals(suppliedInvoiceId)) {
+            return;
+        }
+        InvoiceModelDao targetInvoice = null;
+        try {
+            targetInvoice = dao.getById(suppliedInvoiceId, tenantContext);
+        } catch (final InvoiceApiException e) {
+            if (e.getCode() != ErrorCode.INVOICE_NOT_FOUND.getCode()) {
+                throw e;
+            }
+        }
+        if (targetInvoice != null && InvoiceStatus.COMMITTED == targetInvoice.getStatus()) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_ALREADY_COMMITTED, suppliedInvoiceId);
         }
     }
 
