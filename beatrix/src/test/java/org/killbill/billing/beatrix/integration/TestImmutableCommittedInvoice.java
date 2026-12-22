@@ -21,9 +21,12 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
+import org.joda.time.DateTime;
 import org.joda.time.LocalDate;
 import org.killbill.billing.ErrorCode;
+import org.killbill.billing.ObjectType;
 import org.killbill.billing.account.api.Account;
 import org.killbill.billing.api.TestApiListener.NextEvent;
 import org.killbill.billing.beatrix.util.InvoiceChecker.ExpectedInvoiceItemCheck;
@@ -38,6 +41,7 @@ import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
+import org.killbill.billing.invoice.model.TaxInvoiceItem;
 import org.killbill.billing.platform.api.KillbillConfigSource;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -90,6 +94,19 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
 
         final InvoiceItem first = adjust(original, BigDecimal.TEN, NextEvent.INVOICE);
         assertNotEquals(first.getInvoiceId(), original.getId());
+        assertEquals(first.getAmount().compareTo(new BigDecimal("-10")), 0);
+        assertEquals(first.getLinkedItemId(), original.getInvoiceItems().get(0).getId());
+        assertEquals(invoices().size(), 3);
+        assertEquals(invoiceUserApi.getInvoice(original.getId(), callContext).getStatus(), InvoiceStatus.COMMITTED);
+        checkOriginalUnchanged(original);
+        // The negative amount of the new invoice is converted to account credit
+        final Invoice firstCorrection = invoiceUserApi.getInvoice(first.getInvoiceId(), callContext);
+        assertEquals(firstCorrection.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(firstCorrection.getBalance().compareTo(BigDecimal.ZERO), 0);
+
+        final BigDecimal expectedAdj = new BigDecimal("-10");
+        invoiceChecker.checkInvoice(firstCorrection.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.ITEM_ADJ, expectedAdj),
+                                                                                  new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, BigDecimal.TEN)));
         // The maximum adjustable amount takes into account the adjustments on the other invoices
         try {
             invoiceUserApi.insertInvoiceItemAdjustment(account.getId(), original.getId(), original.getInvoiceItems().get(0).getId(), clock.getUTCToday(), new BigDecimal("240"), account.getCurrency(), null, null, null, callContext);
@@ -112,6 +129,29 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         clock.addMonths(1);
         assertListenerStatus();
         assertEquals(invoices().size(), 5);
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+        checkOriginalUnchanged(original);
+    }
+
+    @Test(groups = "slow")
+    public void testPartialAdjustmentThenNextPeriodPayment() throws Exception {
+        final Invoice original = createPaidRecurringInvoice();
+        adjust(original, BigDecimal.TEN, NextEvent.INVOICE);
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(BigDecimal.TEN), 0);
+
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        clock.addMonths(1);
+        assertListenerStatus();
+
+        final Invoice renewal = invoiceChecker.checkInvoice(account.getId(), 4, callContext,
+                                                            new ExpectedInvoiceItemCheck(new LocalDate(2012, 6, 1), new LocalDate(2012, 7, 1), InvoiceItemType.RECURRING, new BigDecimal("249.95")),
+                                                            new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, BigDecimal.TEN.negate()));
+        final BigDecimal expectedPayment = new BigDecimal("239.95");
+        final Payment payment = paymentChecker.checkPayment(account.getId(), 2, callContext,
+                                                            new ExpectedPaymentCheck(clock.getUTCToday(), expectedPayment, TransactionStatus.SUCCESS, renewal.getId(), account.getCurrency()));
+        assertEquals(payment.getTransactions().getFirst().getProcessedAmount().compareTo(expectedPayment), 0);
+        assertEquals(renewal.getBalance().compareTo(BigDecimal.ZERO), 0);
+        assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
         assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
         checkOriginalUnchanged(original);
     }
@@ -151,5 +191,77 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         assertNotEquals(adjustment.getInvoiceId(), committed.getId());
         assertEquals(invoiceUserApi.getInvoice(committed.getId(), callContext).getBalance().compareTo(new BigDecimal("90")), 0);
         assertTrue(invoiceUserApi.getInvoice(committed.getId(), callContext).getInvoiceItems().stream().noneMatch(item -> item.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ));
+    }
+
+    @Test(groups = "slow")
+    public void testNegativeTaxCorrectionOnNewInvoice() throws Exception {
+        final Invoice original = createPaidRecurringInvoice();
+        final InvoiceItem recurringItem = original.getInvoiceItems().get(0);
+
+        // No invoiceId: the correction goes on a new invoice, linked to the taxed item
+        final InvoiceItem input = new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null, "VAT correction", clock.getUTCToday(), new BigDecimal("-5.00"), account.getCurrency(), recurringItem.getId());
+        busHandler.pushExpectedEvents(NextEvent.INVOICE);
+        final List<InvoiceItem> result = invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(), List.of(input), true, null, callContext);
+        assertListenerStatus();
+        assertEquals(result.size(), 1);
+
+        final InvoiceItem taxItem = result.get(0);
+        assertEquals(taxItem.getInvoiceItemType(), InvoiceItemType.TAX);
+        // Negative tax item
+        assertEquals(taxItem.getAmount().compareTo(new BigDecimal("-5.00")), 0);
+        // Keep linked item
+        assertEquals(taxItem.getLinkedItemId(), recurringItem.getId());
+        assertNotEquals(taxItem.getInvoiceId(), original.getId());
+
+        // The original invoice is unchanged
+        assertEquals(invoices().size(), 3);
+        assertEquals(invoiceUserApi.getInvoice(original.getId(), callContext).getStatus(), InvoiceStatus.COMMITTED);
+        checkOriginalUnchanged(original);
+
+        // The negative amount of the new invoice is converted to account credit
+        final Invoice correction = invoiceUserApi.getInvoice(taxItem.getInvoiceId(), callContext);
+        assertEquals(correction.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(correction.getBalance().compareTo(BigDecimal.ZERO), 0);
+        invoiceChecker.checkInvoice(correction.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.TAX, new BigDecimal("-5.00")),
+                                                                             new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, new BigDecimal("5.00"))));
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(new BigDecimal("5.00")), 0);
+    }
+
+    @Test(groups = "slow")
+    public void testVoidCommittedInvoiceIsRefusedWhenCommittedInvoicesAreImmutable() throws Exception {
+        // Same setup as testVoidInvoice
+        clock.setTime(new DateTime(2015, 5, 15, 0, 0, 0, 0, testTimeZone));
+        final Account account = createAccountWithNonOsgiPaymentMethod(getAccountData(14));
+        add_AUTO_PAY_OFF_Tag(account.getId(), ObjectType.ACCOUNT);
+        createBaseEntitlementAndCheckForCompletion(account.getId(), "bundleKey", "Shotgun", ProductCategory.BASE, BillingPeriod.MONTHLY, NextEvent.CREATE, NextEvent.BLOCK, NextEvent.INVOICE);
+
+        busHandler.pushExpectedEvents(NextEvent.PHASE, NextEvent.INVOICE);
+        clock.addDays(30);
+        assertListenerStatus();
+
+        final Invoice committed = invoiceChecker.checkInvoice(account.getId(), 2, callContext,
+                                                              new ExpectedInvoiceItemCheck(new LocalDate(2015, 6, 14), new LocalDate(2015, 7, 14), InvoiceItemType.RECURRING, new BigDecimal("249.95")));
+        assertEquals(committed.getStatus(), InvoiceStatus.COMMITTED);
+
+        // Unlike testVoidInvoice, the void of the unpaid COMMITTED invoice is refused
+        try {
+            invoiceUserApi.voidInvoice(committed.getId(), callContext);
+            Assert.fail("Should fail to void a COMMITTED invoice when committed invoices are immutable");
+        } catch (final InvoiceApiException e) {
+            assertEquals(e.getCode(), ErrorCode.CAN_NOT_VOID_IMMUTABLE_COMMITTED_INVOICE.getCode());
+        }
+        assertListenerStatus();
+        invoiceChecker.checkInvoice(committed.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(new LocalDate(2015, 6, 14), new LocalDate(2015, 7, 14), InvoiceItemType.RECURRING, new BigDecimal("249.95"))));
+        assertEquals(invoiceUserApi.getInvoice(committed.getId(), callContext).getStatus(), InvoiceStatus.COMMITTED);
+
+        // Unlike testVoidInvoice, the next invoice only bills the next period
+        busHandler.pushExpectedEvents(NextEvent.INVOICE);
+        clock.addDays(31);
+        assertListenerStatus();
+
+        invoiceChecker.checkInvoice(account.getId(), 3, callContext,
+                                    new ExpectedInvoiceItemCheck(new LocalDate(2015, 7, 14), new LocalDate(2015, 8, 14), InvoiceItemType.RECURRING, new BigDecimal("249.95")));
+        assertEquals(invoiceUserApi.getInvoicesByAccount(account.getId(), false, true, true, callContext).size(), 3);
+        assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(new BigDecimal("499.90")), 0);
     }
 }
