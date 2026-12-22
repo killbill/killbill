@@ -192,6 +192,53 @@ public class TestChangeUsagePlanWithDateTime extends TestIntegrationBase {
     }      
 
     @Test(groups = "slow")
+    public void testChangePlanBackAndForthOnSameDayAndRecordUsage() throws Exception {
+
+        final LocalDate today = new LocalDate(2018, 1, 1);
+        clock.setDay(today);
+
+        final Account account = createAccountWithNonOsgiPaymentMethod(getAccountData(1));
+
+        final PlanPhaseSpecifier specStandard = new PlanPhaseSpecifier("server-monthly-standard");
+        final PlanPhaseSpecifier specPremium = new PlanPhaseSpecifier("server-monthly-premium");
+        busHandler.pushExpectedEvents(NextEvent.CREATE, NextEvent.BLOCK, NextEvent.NULL_INVOICE);
+        final UUID entitlementId = entitlementApi.createBaseEntitlement(account.getId(), new DefaultEntitlementSpecifier(specStandard), null, null, null, false, true, Collections.emptyList(), callContext);
+        assertListenerStatus();
+        final Entitlement entitlement = entitlementApi.getEntitlementForId(entitlementId, false, callContext);
+
+        // 13 one-hour periods on the same day, alternating between standard ($1 per unit) and premium ($2 per unit),
+        // i.e. 6 changes back to standard and 5 back to premium
+        final long[] usagePerPeriod = {10, 20, 5, 4, 30, 15, 7, 9, 12, 2, 3, 6, 8};
+        for (int i = 0; i < usagePerPeriod.length - 1; i++) {
+            final boolean onStandard = i % 2 == 0;
+            recordUsageData(entitlementId, "t" + i, "server-hourly-type-1", clock.getUTCNow(), BigDecimal.valueOf(usagePerPeriod[i]), callContext);
+
+            final DateTime changeTime = clock.getUTCNow().plusHours(1);
+            clock.setTime(changeTime);
+            busHandler.pushExpectedEvents(NextEvent.CHANGE, NextEvent.INVOICE, NextEvent.INVOICE_PAYMENT, NextEvent.PAYMENT);
+            entitlement.changePlanWithDate(new DefaultEntitlementSpecifier(onStandard ? specPremium : specStandard), changeTime, Collections.emptyList(), callContext);
+            assertListenerStatus();
+
+            // Each change of plan bills the usage of the period which just ended, and only that usage
+            final Invoice curInvoice = invoiceChecker.checkInvoice(account.getId(), i + 1, callContext,
+                                                                   new ExpectedInvoiceItemCheck(today, today, InvoiceItemType.USAGE, BigDecimal.valueOf(usagePerPeriod[i] * (onStandard ? 1 : 2)).setScale(2)));
+            invoiceChecker.checkTrackingIds(curInvoice, Set.of("t" + i), internalCallContext);
+        }
+
+        // The last period, on standard, is billed at the next BCD
+        recordUsageData(entitlementId, "t12", "server-hourly-type-1", clock.getUTCNow(), BigDecimal.valueOf(usagePerPeriod[12]), callContext);
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.INVOICE_PAYMENT, NextEvent.PAYMENT);
+        clock.addMonths(1);
+        assertListenerStatus();
+
+        final Invoice curInvoice = invoiceChecker.checkInvoice(account.getId(), 13, callContext,
+                                                               new ExpectedInvoiceItemCheck(today, new LocalDate(2018, 2, 1), InvoiceItemType.USAGE, new BigDecimal("8.00")));
+        invoiceChecker.checkTrackingIds(curInvoice, Set.of("t12"), internalCallContext);
+
+        checkNoMoreInvoiceToGenerate(account.getId());
+    }
+
+    @Test(groups = "slow")
     public void testChangePlanOnSameDayAndRecordUsageForDifferentUnit() throws Exception {
 
         final LocalDate today = new LocalDate(2018, 1, 1);
