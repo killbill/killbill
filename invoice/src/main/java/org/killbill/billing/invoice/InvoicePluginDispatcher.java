@@ -46,6 +46,8 @@ import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
+import org.killbill.billing.invoice.api.InvoiceStatus;
+import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.DefaultInvoiceItem;
 import org.killbill.billing.invoice.model.DefaultInvoiceItem.Builder;
@@ -83,12 +85,15 @@ public class InvoicePluginDispatcher {
 
     private final OSGIServiceRegistration<InvoicePluginApi> pluginRegistry;
     private final InvoiceConfig invoiceConfig;
+    private final InvoiceDao invoiceDao;
 
     @Inject
     public InvoicePluginDispatcher(final OSGIServiceRegistration<InvoicePluginApi> pluginRegistry,
-                                   final InvoiceConfig invoiceConfig) {
+                                   final InvoiceConfig invoiceConfig,
+                                   final InvoiceDao invoiceDao) {
         this.pluginRegistry = pluginRegistry;
         this.invoiceConfig = invoiceConfig;
+        this.invoiceDao = invoiceDao;
     }
 
     public static final class PriorCallResult {
@@ -399,6 +404,7 @@ public class InvoicePluginDispatcher {
                                                                                                           invoiceItemsByItemId,
                                                                                                           additionalInvoiceItem,
                                                                                                           invoicePlugin);
+                        checkOtherCommittedInvoiceNotModified(originalInvoice.getId(), sanitizedInvoiceItem.getInvoiceId(), tenantContext);
                         additionalInvoiceItems.add(sanitizedInvoiceItem);
                     }
                     invoiceUpdated = updateOriginalInvoiceWithPluginInvoiceItems(originalInvoice, additionalInvoiceItems) || invoiceUpdated;
@@ -424,6 +430,16 @@ public class InvoicePluginDispatcher {
         }
 
         return true;
+    }
+
+    private void checkOtherCommittedInvoiceNotModified(final UUID originalInvoiceId, final UUID targetInvoiceId, final InternalTenantContext tenantContext) throws InvoiceApiException {
+        if (originalInvoiceId.equals(targetInvoiceId) || !invoiceConfig.isCommittedInvoiceImmutable(tenantContext)) {
+            return;
+        }
+        // Throws INVOICE_NOT_FOUND if the plugin references an invoice which doesn't exist
+        if (invoiceDao.getById(targetInvoiceId, tenantContext).getStatus() == InvoiceStatus.COMMITTED) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_ALREADY_COMMITTED, targetInvoiceId);
+        }
     }
 
     private InvoiceItem validateAndSanitizeInvoiceItemFromPlugin(final UUID originalInvoiceId, final Map<UUID, InvoiceItem> invoiceItemsByItemId, final InvoiceItem additionalInvoiceItem, final InvoicePluginApi invoicePlugin) throws InvoiceApiException {
