@@ -79,6 +79,7 @@ import org.killbill.billing.util.audit.AuditLogWithHistory;
 import org.killbill.billing.util.callcontext.CallContext;
 import org.killbill.billing.util.callcontext.InternalCallContextFactory;
 import org.killbill.billing.util.callcontext.TenantContext;
+import org.killbill.billing.util.config.definition.InvoiceConfig;
 import org.killbill.billing.util.entity.Pagination;
 import org.killbill.billing.util.entity.dao.DefaultPaginationHelper.SourcePaginationBuilder;
 import org.killbill.billing.util.optimizer.BusOptimizer;
@@ -99,6 +100,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
     private static final String INVOICE_OPERATION = "INVOICE_OPERATION";
 
     private final InvoiceDao dao;
+    private final InvoiceConfig invoiceConfig;
     private final InvoiceDispatcher dispatcher;
     private final AccountInternalApi accountUserApi;
     private final TagInternalApi tagApi;
@@ -111,6 +113,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
 
     @Inject
     public DefaultInvoiceUserApi(final InvoiceDao dao,
+                                 final InvoiceConfig invoiceConfig,
                                  final InvoiceDispatcher dispatcher,
                                  final AccountInternalApi accountUserApi,
                                  final BusOptimizer eventBus,
@@ -120,6 +123,7 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                                  final CatalogInternalApi catalogInternalApi,
                                  final InternalCallContextFactory internalCallContextFactory) {
         this.dao = dao;
+        this.invoiceConfig = invoiceConfig;
         this.dispatcher = dispatcher;
         this.accountUserApi = accountUserApi;
         this.tagApi = tagApi;
@@ -435,19 +439,31 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                     throw new InvoiceApiException(ErrorCode.CURRENCY_INVALID, currency, invoice.getCurrency());
                 }
 
+                final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, context);
+                // When COMMITTED invoices are immutable, the adjustment goes on a new invoice, linked to the original one through linkedItemId
+                final boolean adjustOnNewInvoice = invoice.getStatus() == InvoiceStatus.COMMITTED && invoiceConfig.isCommittedInvoiceImmutable(internalCallContext);
+                final LocalDate today = internalCallContext.toLocalDate(internalCallContext.getCreatedDate());
+                final DefaultInvoice invoiceForAdjustment = adjustOnNewInvoice ?
+                                                            new DefaultInvoice(accountId, today, today, invoice.getCurrency(), InvoiceStatus.COMMITTED) :
+                                                            invoice;
+
                 final InvoiceItem adjustmentItem = invoiceApiHelper.createAdjustmentItem(invoice,
+                                                                                         invoiceForAdjustment.getId(),
                                                                                          invoiceItemId,
                                                                                          amount,
                                                                                          currency,
                                                                                          effectiveDate,
                                                                                          description,
                                                                                          itemDetails,
-                                                                                         internalCallContextFactory.createInternalCallContext(accountId, context));
+                                                                                         internalCallContext);
                 if (adjustmentItem != null) {
-                    invoice.addInvoiceItem(adjustmentItem);
+                    invoiceForAdjustment.addInvoiceItem(adjustmentItem);
+                } else if (adjustOnNewInvoice) {
+                    // Nothing left to adjust: don't create an empty invoice
+                    return List.of();
                 }
 
-                return List.<DefaultInvoice>of(invoice);
+                return List.of(invoiceForAdjustment);
             }
         };
 
