@@ -802,6 +802,9 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                 final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(invoiceId, ObjectType.INVOICE, context);
                 final InvoiceModelDao rawInvoice = dao.getById(invoiceId, true, internalCallContext);
                 if (rawInvoice.getStatus() == InvoiceStatus.COMMITTED) {
+                    if (invoiceConfig.isCommittedInvoiceImmutable(internalCallContext)) {
+                        throw new InvoiceApiException(ErrorCode.CAN_NOT_VOID_IMMUTABLE_COMMITTED_INVOICE, invoiceId);
+                    }
                     checkInvoiceNotRepaired(rawInvoice);
                     checkInvoiceDoesContainUsedGeneratedCredit(accountId, rawInvoice, context);
                 }
