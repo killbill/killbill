@@ -47,6 +47,7 @@ import org.killbill.billing.invoice.api.WithAccountLock;
 import org.killbill.billing.invoice.dao.InvoiceDao;
 import org.killbill.billing.invoice.dao.InvoiceModelDao;
 import org.killbill.billing.invoice.dao.InvoicePaymentModelDao;
+import org.killbill.billing.invoice.dao.InvoiceRefundResult;
 import org.killbill.billing.invoice.model.DefaultInvoice;
 import org.killbill.billing.invoice.model.DefaultInvoicePayment;
 import org.killbill.billing.payment.api.PluginProperty;
@@ -132,10 +133,13 @@ public class DefaultInvoiceInternalApi implements InvoiceInternalApi {
             throw new InvoiceApiException(ErrorCode.PAYMENT_REFUND_AMOUNT_NEGATIVE_OR_NULL, paymentId, amount);
         }
 
-        final InvoicePaymentModelDao refund = dao.createRefund(paymentId, paymentAttemptId, amount, isInvoiceAdjusted, invoiceItemIdsWithAmounts, transactionExternalKey, status, context);
+        final InvoiceRefundResult refundResult = dao.createRefund(paymentId, paymentAttemptId, amount, isInvoiceAdjusted, invoiceItemIdsWithAmounts, transactionExternalKey, status, context);
+        final InvoicePaymentModelDao refund = refundResult.getRefund();
         // See https://github.com/killbill/killbill/issues/265
         final CallContext callContext = internalCallContextFactory.createCallContext(context);
-        final DefaultInvoice invoice = getInvoiceByIdInternal(refund.getInvoiceId(), context);
+        // Plugins are called with the invoice holding the item adjustments, so that e.g. tax reversals land on it
+        final UUID invoiceIdForPlugins = refundResult.getAdjustmentInvoiceId() != null ? refundResult.getAdjustmentInvoiceId() : refund.getInvoiceId();
+        final DefaultInvoice invoice = getInvoiceByIdInternal(invoiceIdForPlugins, context);
         final UUID accountId = invoice.getAccountId();
         final WithAccountLock withAccountLock = new WithAccountLock() {
             @Override

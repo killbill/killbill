@@ -113,11 +113,11 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      * @param transactionExternalKey    transaction refund externalKey
      * @param status                    invoice payment status
      * @param context                   the call callcontext
-     * @return the created invoice payment object associated with this refund
+     * @return the created invoice payment object associated with this refund, and the new invoice holding the item adjustments if any
      * @throws InvoiceApiException
      */
-    InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
-                                        String transactionExternalKey, InvoicePaymentStatus status, InternalCallContext context) throws InvoiceApiException;
+    InvoiceRefundResult createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
+                                     String transactionExternalKey, InvoicePaymentStatus status, InternalCallContext context) throws InvoiceApiException;
 
     BigDecimal getRemainingAmountPaid(UUID invoicePaymentId, InternalTenantContext context);
 

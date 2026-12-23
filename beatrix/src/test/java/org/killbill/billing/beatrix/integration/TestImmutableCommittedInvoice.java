@@ -22,6 +22,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import jakarta.inject.Inject;
 
 import org.joda.time.DateTime;
 import org.joda.time.LocalDate;
@@ -30,11 +33,13 @@ import org.killbill.billing.ObjectType;
 import org.killbill.billing.account.api.Account;
 import org.killbill.billing.api.TestApiListener.NextEvent;
 import org.killbill.billing.beatrix.util.InvoiceChecker.ExpectedInvoiceItemCheck;
+import org.killbill.billing.beatrix.util.PaymentChecker.ExpectedPaymentCheck;
 import org.killbill.billing.catalog.api.BillingActionPolicy;
 import org.killbill.billing.catalog.api.BillingPeriod;
 import org.killbill.billing.catalog.api.ProductCategory;
 import org.killbill.billing.entitlement.api.DefaultEntitlement;
 import org.killbill.billing.entitlement.api.Entitlement.EntitlementActionPolicy;
+import org.killbill.billing.entitlement.api.Entitlement.EntitlementState;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItem;
@@ -42,7 +47,20 @@ import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
+import org.killbill.billing.invoice.plugin.api.AdditionalItemsResult;
+import org.killbill.billing.invoice.plugin.api.InvoiceContext;
+import org.killbill.billing.invoice.plugin.api.InvoiceGroupingResult;
+import org.killbill.billing.invoice.plugin.api.InvoicePluginApi;
+import org.killbill.billing.invoice.plugin.api.OnFailureInvoiceResult;
+import org.killbill.billing.invoice.plugin.api.OnSuccessInvoiceResult;
+import org.killbill.billing.invoice.plugin.api.PriorInvoiceResult;
+import org.killbill.billing.osgi.api.OSGIServiceDescriptor;
+import org.killbill.billing.osgi.api.OSGIServiceRegistration;
 import org.killbill.billing.payment.api.Payment;
+import org.killbill.billing.payment.api.PaymentTransaction;
+import org.killbill.billing.payment.api.PluginProperty;
+import org.killbill.billing.payment.api.TransactionStatus;
+import org.killbill.billing.payment.api.TransactionType;
 import org.killbill.billing.platform.api.KillbillConfigSource;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -52,6 +70,9 @@ import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertTrue;
 
 public class TestImmutableCommittedInvoice extends TestIntegrationBase {
+
+    @Inject
+    private OSGIServiceRegistration<InvoicePluginApi> invoicePluginRegistry;
 
     private Account account;
     private DefaultEntitlement entitlement;
@@ -231,11 +252,21 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
     @Test(groups = "slow")
     public void testRefundWithItemAdjustmentOnNewInvoice() throws Exception {
         final Invoice original = createPaidRecurringInvoice();
+        checkOriginalUnchanged(original);
+        final BigDecimal monthlyAmount = new BigDecimal("249.95");
         final InvoiceItem recurringItem = original.getInvoiceItems().get(0);
         final Payment payment = paymentApi.getPayment(original.getPayments().get(0).getPaymentId(), false, false, List.of(), callContext);
 
-        refundPaymentWithInvoiceItemAdjAndCheckForCompletion(account, payment, BigDecimal.TEN, account.getCurrency(), Map.of(recurringItem.getId(), BigDecimal.TEN),
-                                                             NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+        final Payment refundedPayment = refundPaymentWithInvoiceItemAdjAndCheckForCompletion(account, payment, BigDecimal.TEN, account.getCurrency(), Map.of(recurringItem.getId(), BigDecimal.TEN),
+                                                                                             NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+        assertEquals(refundedPayment.getId(), payment.getId());
+        assertEquals(refundedPayment.getTransactions().size(), 2);
+        final PaymentTransaction purchase = refundedPayment.getTransactions().stream().filter(t -> t.getTransactionType() == TransactionType.PURCHASE).findFirst().orElseThrow();
+        assertEquals(purchase.getTransactionStatus(), TransactionStatus.SUCCESS);
+        assertEquals(purchase.getAmount().compareTo(monthlyAmount), 0);
+        final PaymentTransaction refund = refundedPayment.getTransactions().stream().filter(t -> t.getTransactionType() == TransactionType.REFUND).findFirst().orElseThrow();
+        assertEquals(refund.getTransactionStatus(), TransactionStatus.SUCCESS);
+        assertEquals(refund.getAmount().compareTo(BigDecimal.TEN), 0);
 
         // The ITEM_ADJ goes on a new invoice, linked to the original item
         final List<Invoice> invoices = invoices();
@@ -248,10 +279,61 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         final InvoiceItem itemAdj = correction.getInvoiceItems().stream().filter(i -> i.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ).findFirst().orElseThrow();
         assertEquals(itemAdj.getLinkedItemId(), recurringItem.getId());
 
-        // No ITEM_ADJ on the original invoice
+        assertEquals(correction.getBalance().compareTo(BigDecimal.ZERO), 0);
+        checkRefundSettlement(original);
+
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        clock.addMonths(1);
+        assertListenerStatus();
+
+        final List<Invoice> renewedInvoices = invoices();
+        assertEquals(renewedInvoices.size(), 4);
+        final Invoice renewal = renewedInvoices.get(3);
+        invoiceChecker.checkInvoice(renewal, callContext, List.of(new ExpectedInvoiceItemCheck(new LocalDate(2012, 6, 1), new LocalDate(2012, 7, 1), InvoiceItemType.RECURRING, monthlyAmount)));
+        assertEquals(renewal.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(renewal.getBalance().compareTo(BigDecimal.ZERO), 0);
+        paymentChecker.checkPayment(account.getId(), 2, callContext, new ExpectedPaymentCheck(clock.getUTCToday(), monthlyAmount, TransactionStatus.SUCCESS, renewal.getId(), account.getCurrency()));
+        assertEquals(subscriptionApi.getSubscriptionForEntitlementId(entitlement.getId(), false, callContext).getState(), EntitlementState.ACTIVE);
+        checkRefundSettlement(original);
+    }
+
+    private void checkRefundSettlement(final Invoice original) throws InvoiceApiException {
         final Invoice refreshedOriginal = invoiceUserApi.getInvoice(original.getId(), callContext);
         assertEquals(refreshedOriginal.getStatus(), InvoiceStatus.COMMITTED);
         assertTrue(refreshedOriginal.getInvoiceItems().stream().noneMatch(i -> i.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ));
+        assertEquals(refreshedOriginal.getInvoiceItems().stream().filter(i -> i.getInvoiceItemType() != InvoiceItemType.CBA_ADJ).toList(), original.getInvoiceItems());
+
+        // The correction credit settles the balance reopened by the refund.
+        assertEquals(refreshedOriginal.getCreditedAmount().compareTo(BigDecimal.TEN.negate()), 0);
+        assertEquals(refreshedOriginal.getBalance().compareTo(BigDecimal.ZERO), 0);
+        assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+    }
+
+    @Test(groups = "slow")
+    public void testRefundWithItemAdjustmentCallsInvoicePluginsWithNewInvoice() throws Exception {
+        final Invoice original = createPaidRecurringInvoice();
+        final InvoiceItem recurringItem = original.getInvoiceItems().getFirst();
+        final Payment payment = paymentApi.getPayment(original.getPayments().getFirst().getPaymentId(), false, false, List.of(), callContext);
+
+        // Registered only for the refund, so that it only sees invoices passed to plugins by the refund path
+        final RecordingInvoicePluginApi recordingInvoicePlugin = new RecordingInvoicePluginApi();
+        invoicePluginRegistry.registerService(RecordingInvoicePluginApi.DESCRIPTOR, recordingInvoicePlugin);
+        try {
+            refundPaymentWithInvoiceItemAdjAndCheckForCompletion(account, payment, BigDecimal.TEN, account.getCurrency(), Map.of(recurringItem.getId(), BigDecimal.TEN),
+                                                                 NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+        } finally {
+            invoicePluginRegistry.unregisterService(RecordingInvoicePluginApi.DESCRIPTOR.getRegistrationName());
+        }
+
+        final List<Invoice> invoices = invoices();
+        assertEquals(invoices.size(), 3);
+        final Invoice correction = invoices.get(2);
+
+        // Make sure demoed invoice from plugin contains 1 invoice (called just 1 time)
+        assertEquals(recordingInvoicePlugin.invoiceIds.size(), 1);
+        // Invoice plugins get the new invoice holding the ITEM_ADJ, not the original one
+        assertEquals(recordingInvoicePlugin.invoiceIds, List.of(correction.getId()));
     }
 
     @Test(groups = "slow")
@@ -290,5 +372,60 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
                                     new ExpectedInvoiceItemCheck(new LocalDate(2015, 7, 14), new LocalDate(2015, 8, 14), InvoiceItemType.RECURRING, new BigDecimal("249.95")));
         assertEquals(invoiceUserApi.getInvoicesByAccount(account.getId(), false, true, true, callContext).size(), 3);
         assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(new BigDecimal("499.90")), 0);
+    }
+
+    private static final class RecordingInvoicePluginApi implements InvoicePluginApi {
+
+        private static final OSGIServiceDescriptor DESCRIPTOR = new OSGIServiceDescriptor() {
+            @Override
+            public String getPluginSymbolicName() {
+                return "RecordingInvoicePluginApi";
+            }
+
+            @Override
+            public String getPluginName() {
+                return "RecordingInvoicePluginApi";
+            }
+
+            @Override
+            public String getRegistrationName() {
+                return "RecordingInvoicePluginApi";
+            }
+        };
+
+        private final List<UUID> invoiceIds = new CopyOnWriteArrayList<>();
+
+        private void addInvoiceIdNotExist(final Invoice invoice) {
+            if (!invoiceIds.contains(invoice.getId())) {
+                invoiceIds.add(invoice.getId());
+            }
+        }
+
+        @Override
+        public PriorInvoiceResult priorCall(final InvoiceContext context, final Iterable<PluginProperty> properties) {
+            return null;
+        }
+
+        @Override
+        public AdditionalItemsResult getAdditionalInvoiceItems(final Invoice invoice, final boolean dryRun, final Iterable<PluginProperty> properties, final InvoiceContext context) {
+            addInvoiceIdNotExist(invoice);
+            return null;
+        }
+
+        @Override
+        public InvoiceGroupingResult getInvoiceGrouping(final Invoice invoice, final boolean dryRun, final Iterable<PluginProperty> properties, final InvoiceContext context) {
+            addInvoiceIdNotExist(invoice);
+            return null;
+        }
+
+        @Override
+        public OnSuccessInvoiceResult onSuccessCall(final InvoiceContext context, final Iterable<PluginProperty> properties) {
+            return null;
+        }
+
+        @Override
+        public OnFailureInvoiceResult onFailureCall(final InvoiceContext context, final Iterable<PluginProperty> properties) {
+            return null;
+        }
     }
 }

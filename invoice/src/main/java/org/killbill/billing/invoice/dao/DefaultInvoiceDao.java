@@ -807,10 +807,10 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
     }
 
     @Override
-    public InvoicePaymentModelDao createRefund(final UUID paymentId, final UUID paymentAttemptId,
-                                               final BigDecimal requestedRefundAmount, final boolean isInvoiceAdjusted,
-                                               final Map<UUID, BigDecimal> invoiceItemIdsWithNullAmounts, final String transactionExternalKey,
-                                               final InvoicePaymentStatus status, final InternalCallContext context) throws InvoiceApiException {
+    public InvoiceRefundResult createRefund(final UUID paymentId, final UUID paymentAttemptId,
+                                            final BigDecimal requestedRefundAmount, final boolean isInvoiceAdjusted,
+                                            final Map<UUID, BigDecimal> invoiceItemIdsWithNullAmounts, final String transactionExternalKey,
+                                            final InvoicePaymentStatus status, final InternalCallContext context) throws InvoiceApiException {
 
         if (isInvoiceAdjusted && invoiceItemIdsWithNullAmounts.isEmpty()) {
             throw new InvoiceApiException(ErrorCode.INVOICE_ITEMS_ADJUSTMENT_MISSING);
@@ -858,7 +858,7 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
 
                 // The entry already exists, bail out (no need to send events, or compute cba logic)
                 if (existingRefund.getStatus() == status) {
-                    return existingRefund;
+                    return new InvoiceRefundResult(existingRefund, null);
                 }
 
                 // We only update date and the status
@@ -883,6 +883,8 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                 result = createAndRefresh(transactional, refund, context);
             }
 
+            // When COMMITTED invoices are immutable, the adjustments go on a new invoice, linked to the original items through linkedItemId
+            InvoiceModelDao newInvoiceForAdjustments = null;
             if (status == InvoicePaymentStatus.SUCCESS) {
                 // Retrieve invoice after the Refund
                 final InvoiceModelDao invoice = transInvoiceDao.getById(payment.getInvoiceId().toString(), context);
@@ -895,8 +897,6 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                 // available CBA to that invoice.
                 // We now need to adjust the invoice and/or invoice items if needed and specified.
                 final Set<UUID> initSet = new HashSet<>();
-                // When COMMITTED invoices are immutable, the adjustments go on a new invoice, linked to the original items through linkedItemId
-                InvoiceModelDao newInvoiceForAdjustments = null;
                 if (isInvoiceAdjusted) {
                     if (!invoiceItemIdsWithAmounts.isEmpty() &&
                         invoice.getStatus() == InvoiceStatus.COMMITTED &&
@@ -935,7 +935,7 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
             }
             final UUID accountId = transactional.getAccountIdFromInvoicePaymentId(result.getId().toString(), context);
             notifyBusOfInvoicePayment(entitySqlDaoWrapperFactory, result, accountId, paymentAttemptId, context.getUserToken(), context);
-            return result;
+            return new InvoiceRefundResult(result, newInvoiceForAdjustments != null ? newInvoiceForAdjustments.getId() : null);
         });
     }
 
