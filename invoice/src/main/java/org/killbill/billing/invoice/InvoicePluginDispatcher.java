@@ -404,7 +404,7 @@ public class InvoicePluginDispatcher {
                                                                                                           invoiceItemsByItemId,
                                                                                                           additionalInvoiceItem,
                                                                                                           invoicePlugin);
-                        checkOtherCommittedInvoiceNotModified(originalInvoice.getId(), sanitizedInvoiceItem.getInvoiceId(), tenantContext);
+                        checkOtherCommittedInvoiceNotModified(originalInvoice.getId(), invoiceItemsByItemId, additionalInvoiceItem.getId(), sanitizedInvoiceItem.getInvoiceId(), tenantContext);
                         additionalInvoiceItems.add(sanitizedInvoiceItem);
                     }
                     invoiceUpdated = updateOriginalInvoiceWithPluginInvoiceItems(originalInvoice, additionalInvoiceItems) || invoiceUpdated;
@@ -432,13 +432,31 @@ public class InvoicePluginDispatcher {
         return true;
     }
 
-    private void checkOtherCommittedInvoiceNotModified(final UUID originalInvoiceId, final UUID targetInvoiceId, final InternalTenantContext tenantContext) throws InvoiceApiException {
-        if (originalInvoiceId.equals(targetInvoiceId) || !invoiceConfig.isCommittedInvoiceImmutable(tenantContext)) {
+    private void checkOtherCommittedInvoiceNotModified(final UUID originalInvoiceId,
+                                                       final Map<UUID, InvoiceItem> invoiceItemsByItemId,
+                                                       @Nullable final UUID pluginItemId,
+                                                       final UUID targetInvoiceId,
+                                                       final InternalTenantContext tenantContext) throws InvoiceApiException {
+        if (!invoiceConfig.isCommittedInvoiceImmutable(tenantContext)) {
+            return;
+        }
+        UUID writtenInvoiceId = targetInvoiceId;
+        // A plugin item may reuse the id of an item stored on another invoice: DefaultInvoiceDao#createInvoices then updates that stored item by id
+        if (pluginItemId != null && !invoiceItemsByItemId.containsKey(pluginItemId)) {
+            try {
+                writtenInvoiceId = invoiceDao.getInvoiceItemById(pluginItemId, tenantContext).getInvoiceId();
+            } catch (final InvoiceApiException e) {
+                if (e.getCode() != ErrorCode.INVOICE_ITEM_NOT_FOUND.getCode()) {
+                    throw e;
+                }
+            }
+        }
+        if (originalInvoiceId.equals(writtenInvoiceId)) {
             return;
         }
         // Throws INVOICE_NOT_FOUND if the plugin references an invoice which doesn't exist
-        if (invoiceDao.getById(targetInvoiceId, tenantContext).getStatus() == InvoiceStatus.COMMITTED) {
-            throw new InvoiceApiException(ErrorCode.INVOICE_ALREADY_COMMITTED, targetInvoiceId);
+        if (invoiceDao.getById(writtenInvoiceId, tenantContext).getStatus() == InvoiceStatus.COMMITTED) {
+            throw new InvoiceApiException(ErrorCode.INVOICE_ALREADY_COMMITTED, writtenInvoiceId);
         }
     }
 
