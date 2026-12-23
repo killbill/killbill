@@ -418,6 +418,11 @@ public class MockInvoiceDao extends MockEntityDaoBase<InvoiceModelDao, Invoice, 
     }
 
     @Override
+    public InvoiceItemModelDao getInvoiceItemById(final UUID invoiceItemId, final InternalTenantContext context) throws InvoiceApiException {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public BigDecimal getAccountCBA(final UUID accountId, final InternalTenantContext context) {
         return null;
     }

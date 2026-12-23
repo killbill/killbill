@@ -1086,7 +1086,8 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
      * {@link #getExternalChargeById(UUID, InternalTenantContext)} and {@link #getCreditById(UUID, InternalTenantContext)}
      * contains the same logic, thus unify them here.
      */
-    private InvoiceItemModelDao getInvoiceItemById(final UUID invoiceItemId, final InternalTenantContext context) throws InvoiceApiException {
+    @Override
+    public InvoiceItemModelDao getInvoiceItemById(final UUID invoiceItemId, final InternalTenantContext context) throws InvoiceApiException {
         return transactionalSqlDao.execute(true, InvoiceApiException.class, entitySqlDaoWrapperFactory -> {
             final InvoiceItemSqlDao invoiceItemSqlDao = entitySqlDaoWrapperFactory.become(InvoiceItemSqlDao.class);
             final InvoiceItemModelDao invoiceItemModelDao = invoiceItemSqlDao.getById(invoiceItemId.toString(), context);

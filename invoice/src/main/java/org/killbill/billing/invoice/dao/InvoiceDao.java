@@ -148,6 +148,15 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
     InvoiceItemModelDao getCreditById(UUID creditId, InternalTenantContext context) throws InvoiceApiException;
 
     /**
+     * Retrieve an invoice item of any type by id.
+     *
+     * @param invoiceItemId the invoice item id
+     * @return the invoice item
+     * @throws InvoiceApiException INVOICE_ITEM_NOT_FOUND if the item doesn't exist
+     */
+    InvoiceItemModelDao getInvoiceItemById(UUID invoiceItemId, InternalTenantContext context) throws InvoiceApiException;
+
+    /**
      * Delete a CBA item.
      *
      * @param accountId     the account id
