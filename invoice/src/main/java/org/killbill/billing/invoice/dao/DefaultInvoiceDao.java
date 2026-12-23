@@ -895,24 +895,43 @@ public class DefaultInvoiceDao extends EntityDaoBase<InvoiceModelDao, Invoice, I
                 // available CBA to that invoice.
                 // We now need to adjust the invoice and/or invoice items if needed and specified.
                 final Set<UUID> initSet = new HashSet<>();
+                // When COMMITTED invoices are immutable, the adjustments go on a new invoice, linked to the original items through linkedItemId
+                InvoiceModelDao newInvoiceForAdjustments = null;
                 if (isInvoiceAdjusted) {
+                    if (!invoiceItemIdsWithAmounts.isEmpty() &&
+                        invoice.getStatus() == InvoiceStatus.COMMITTED &&
+                        invoiceConfig.isCommittedInvoiceImmutable(context)) {
+                        final LocalDate today = context.toLocalDate(context.getCreatedDate());
+                        newInvoiceForAdjustments = new InvoiceModelDao(new DefaultInvoice(invoice.getAccountId(), today, today, invoice.getCurrency(), InvoiceStatus.COMMITTED));
+                        createAndRefresh(transInvoiceDao, newInvoiceForAdjustments, context);
+                    }
+                    final InvoiceModelDao invoiceForAdjustments = newInvoiceForAdjustments != null ? newInvoiceForAdjustments : invoice;
+
                     // Invoice item adjustment
                     for (final Entry<UUID, BigDecimal> entry : invoiceItemIdsWithAmounts.entrySet()) {
                         final BigDecimal adjAmount = entry.getValue();
                         final InvoiceItemModelDao item = invoiceDaoHelper.createAdjustmentItem(entitySqlDaoWrapperFactory, invoice.getId(), entry.getKey(), adjAmount,
                                                                                                invoice.getCurrency(), context.getCreatedDate().toLocalDate(),
                                                                                                context);
+                        item.setInvoiceId(invoiceForAdjustments.getId());
 
                         createInvoiceItemFromTransaction(transInvoiceItemDao, item, context);
-                        invoice.addInvoiceItem(item);
+                        invoiceForAdjustments.addInvoiceItem(item);
                     }
-                    initSet.add(invoice.getId());
+                    if (newInvoiceForAdjustments == null) {
+                        initSet.add(invoice.getId());
+                    }
                 }
 
-                // The invoice object has been kept up-to-date, we can pass it to CBA complexity
+                // The invoice objects have been kept up-to-date, we can pass them to CBA complexity
                 final CBALogicWrapper cbaWrapper = new CBALogicWrapper(invoice.getAccountId(), invoiceCustomFields, invoicesTags, context, entitySqlDaoWrapperFactory);
-                cbaWrapper.runCBALogicWithNotificationEvents(initSet, Collections.emptySet(), List.of(invoice));
-
+                if (newInvoiceForAdjustments == null) {
+                    cbaWrapper.runCBALogicWithNotificationEvents(initSet, Collections.emptySet(), List.of(invoice));
+                } else {
+                    // The new invoice is processed first so that its credit is available to the original invoice
+                    cbaWrapper.runCBALogicWithNotificationEvents(initSet, Set.of(newInvoiceForAdjustments.getId()), List.of(newInvoiceForAdjustments, invoice));
+                    notifyBusOfInvoiceCreation(entitySqlDaoWrapperFactory, newInvoiceForAdjustments, context);
+                }
             }
             final UUID accountId = transactional.getAccountIdFromInvoicePaymentId(result.getId().toString(), context);
             notifyBusOfInvoicePayment(entitySqlDaoWrapperFactory, result, accountId, paymentAttemptId, context.getUserToken(), context);

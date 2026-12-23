@@ -42,6 +42,7 @@ import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
+import org.killbill.billing.payment.api.Payment;
 import org.killbill.billing.platform.api.KillbillConfigSource;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -225,6 +226,32 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         invoiceChecker.checkInvoice(correction.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.TAX, new BigDecimal("-5.00")),
                                                                              new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, new BigDecimal("5.00"))));
         assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(new BigDecimal("5.00")), 0);
+    }
+
+    @Test(groups = "slow")
+    public void testRefundWithItemAdjustmentOnNewInvoice() throws Exception {
+        final Invoice original = createPaidRecurringInvoice();
+        final InvoiceItem recurringItem = original.getInvoiceItems().get(0);
+        final Payment payment = paymentApi.getPayment(original.getPayments().get(0).getPaymentId(), false, false, List.of(), callContext);
+
+        refundPaymentWithInvoiceItemAdjAndCheckForCompletion(account, payment, BigDecimal.TEN, account.getCurrency(), Map.of(recurringItem.getId(), BigDecimal.TEN),
+                                                             NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+
+        // The ITEM_ADJ goes on a new invoice, linked to the original item
+        final List<Invoice> invoices = invoices();
+        assertEquals(invoices.size(), 3);
+        final Invoice correction = invoices.get(2);
+        assertNotEquals(correction.getId(), original.getId());
+        assertEquals(correction.getStatus(), InvoiceStatus.COMMITTED);
+        invoiceChecker.checkInvoice(correction.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.ITEM_ADJ, new BigDecimal("-10")),
+                                                                             new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, BigDecimal.TEN)));
+        final InvoiceItem itemAdj = correction.getInvoiceItems().stream().filter(i -> i.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ).findFirst().orElseThrow();
+        assertEquals(itemAdj.getLinkedItemId(), recurringItem.getId());
+
+        // No ITEM_ADJ on the original invoice
+        final Invoice refreshedOriginal = invoiceUserApi.getInvoice(original.getId(), callContext);
+        assertEquals(refreshedOriginal.getStatus(), InvoiceStatus.COMMITTED);
+        assertTrue(refreshedOriginal.getInvoiceItems().stream().noneMatch(i -> i.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ));
     }
 
     @Test(groups = "slow")
