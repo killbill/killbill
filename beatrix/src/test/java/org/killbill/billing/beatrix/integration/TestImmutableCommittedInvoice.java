@@ -42,8 +42,10 @@ import org.killbill.billing.entitlement.api.Entitlement.EntitlementActionPolicy;
 import org.killbill.billing.entitlement.api.Entitlement.EntitlementState;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceApiException;
+import org.killbill.billing.invoice.api.InvoiceInternalApi;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
+import org.killbill.billing.invoice.api.InvoicePaymentStatus;
 import org.killbill.billing.invoice.api.InvoiceStatus;
 import org.killbill.billing.invoice.model.ExternalChargeInvoiceItem;
 import org.killbill.billing.invoice.model.TaxInvoiceItem;
@@ -57,6 +59,7 @@ import org.killbill.billing.invoice.plugin.api.PriorInvoiceResult;
 import org.killbill.billing.osgi.api.OSGIServiceDescriptor;
 import org.killbill.billing.osgi.api.OSGIServiceRegistration;
 import org.killbill.billing.payment.api.Payment;
+import org.killbill.billing.payment.api.PaymentAttempt;
 import org.killbill.billing.payment.api.PaymentTransaction;
 import org.killbill.billing.payment.api.PluginProperty;
 import org.killbill.billing.payment.api.TransactionStatus;
@@ -73,6 +76,9 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
 
     @Inject
     private OSGIServiceRegistration<InvoicePluginApi> invoicePluginRegistry;
+
+    @Inject
+    private InvoiceInternalApi invoiceInternalApi;
 
     private Account account;
     private DefaultEntitlement entitlement;
@@ -336,6 +342,50 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         assertEquals(recordingInvoicePlugin.invoiceIds, List.of(correction.getId()));
     }
 
+    // https://github.com/killbill/killbill/pull/2399#discussion_r5027927463
+    @Test(groups = "slow", enabled = false)
+    public void testReplayedRefundWithItemAdjustmentCallsInvoicePluginsWithNewInvoice() throws Exception {
+        final Invoice original = createPaidRecurringInvoice();
+        final InvoiceItem recurringItem = original.getInvoiceItems().getFirst();
+        final Payment payment = paymentApi.getPayment(original.getPayments().getFirst().getPaymentId(), false, false, List.of(), callContext);
+        final Map<UUID, BigDecimal> itemAdjustments = Map.of(recurringItem.getId(), BigDecimal.TEN);
+
+        refundPaymentWithInvoiceItemAdjAndCheckForCompletion(account, payment, BigDecimal.TEN, account.getCurrency(), itemAdjustments,
+                                                             NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+        final List<Invoice> invoices = invoices();
+        assertEquals(invoices.size(), 3);
+        final Invoice correction = invoices.get(2);
+
+        // A replay reuses the ids of the original refund: the transaction external key identifies the existing refund
+        // (DefaultInvoiceDao#createRefund looks it up by cookie id), the attempt id is what the Janitor passes along (withAttempts=true to load it)
+        final Payment refundedPayment = paymentApi.getPayment(payment.getId(), false, true, List.of(), callContext);
+        final PaymentTransaction refund = refundedPayment.getTransactions().stream().filter(t -> t.getTransactionType() == TransactionType.REFUND).findFirst().orElseThrow();
+        final PaymentAttempt refundAttempt = refundedPayment.getPaymentAttempts().stream().filter(a -> a.getTransactionType() == TransactionType.REFUND).findFirst().orElseThrow();
+
+        // Replay the call made by InvoicePaymentControlPluginApi#onSuccessCall when the Janitor completes the same refund attempt again
+        final RecordingInvoicePluginApi recordingInvoicePlugin = new RecordingInvoicePluginApi();
+        invoicePluginRegistry.registerService(RecordingInvoicePluginApi.DESCRIPTOR, recordingInvoicePlugin);
+        try {
+            // Simulates the Janitor replaying the refund:
+            // - The refund creates a payment attempt in state INIT
+            // - onSuccessCall calls invoiceApi.recordRefund(...) (refund + correction invoice are committed)
+            // - DefaultControlCompleted.enteringState then moves the attempt to SUCCESS; if Kill Bill crashes before that, the attempt stays INIT
+            //
+            // Later the Janitor:
+            // - IncompletePaymentAttemptTask finds the attempt still in INIT
+            // - completeRun replays only the plugin callbacks, so recordRefund runs again with the same external key, like below:
+            invoiceInternalApi.recordRefund(payment.getId(), refundAttempt.getId(), BigDecimal.TEN, true, itemAdjustments, refund.getExternalKey(),
+                                            InvoicePaymentStatus.SUCCESS, internalCallContextFactory.createInternalCallContext(account.getId(), callContext));
+        } finally {
+            invoicePluginRegistry.unregisterService(RecordingInvoicePluginApi.DESCRIPTOR.getRegistrationName());
+        }
+
+        // The replay is idempotent: no new invoice
+        assertEquals(invoices().size(), 3);
+        // On replay, invoice plugins must receive the correction invoice (as on the first call), not the original COMMITTED one
+        assertEquals(recordingInvoicePlugin.invoiceIds, List.of(correction.getId()));
+    }
+
     @Test(groups = "slow")
     public void testVoidCommittedInvoiceIsRefusedWhenCommittedInvoicesAreImmutable() throws Exception {
         // Same setup as testVoidInvoice
@@ -394,6 +444,8 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         };
 
         private final List<UUID> invoiceIds = new CopyOnWriteArrayList<>();
+        // Items returned to Kill Bill on non dry-run getAdditionalInvoiceItems calls
+        private List<InvoiceItem> additionalItems = List.of();
 
         private void addInvoiceIdNotExist(final Invoice invoice) {
             if (!invoiceIds.contains(invoice.getId())) {
@@ -409,7 +461,20 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         @Override
         public AdditionalItemsResult getAdditionalInvoiceItems(final Invoice invoice, final boolean dryRun, final Iterable<PluginProperty> properties, final InvoiceContext context) {
             addInvoiceIdNotExist(invoice);
-            return null;
+            if (dryRun || additionalItems.isEmpty()) {
+                return null;
+            }
+            return new AdditionalItemsResult() {
+                @Override
+                public List<InvoiceItem> getAdditionalItems() {
+                    return additionalItems;
+                }
+
+                @Override
+                public Iterable<PluginProperty> getAdjustedPluginProperties() {
+                    return null;
+                }
+            };
         }
 
         @Override
