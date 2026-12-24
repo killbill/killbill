@@ -426,6 +426,44 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
     }
 
 
+    // https://github.com/killbill/killbill/pull/2399#discussion_r5027927484
+    @Test(groups = "slow", enabled = false)
+    public void testRefundCorrectionInvoiceIsPersistedAfterInvoicePlugins() throws Exception {
+        final Invoice original = createPaidRecurringInvoice();
+        final InvoiceItem recurringItem = original.getInvoiceItems().getFirst();
+        final Payment payment = paymentApi.getPayment(original.getPayments().getFirst().getPaymentId(), false, false, List.of(), callContext);
+
+        final int invoiceSequenceNum = 900000001;
+        final TaxReversalInvoicePluginApi taxPlugin = new TaxReversalInvoicePluginApi(recurringItem.getId(), new BigDecimal("-1.00"), invoiceSequenceNum);
+        invoicePluginRegistry.registerService(TaxReversalInvoicePluginApi.DESCRIPTOR, taxPlugin);
+        try {
+            // Current behavior: the correction is created (INVOICE) before the plugin runs, the plugin items then adjust it (2nd INVOICE_ADJUSTMENT)
+            refundPaymentWithInvoiceItemAdjAndCheckForCompletion(account, payment, BigDecimal.TEN, account.getCurrency(), Map.of(recurringItem.getId(), BigDecimal.TEN),
+                                                                 NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT, NextEvent.INVOICE_ADJUSTMENT);
+        } finally {
+            invoicePluginRegistry.unregisterService(TaxReversalInvoicePluginApi.DESCRIPTOR.getRegistrationName());
+        }
+
+        final List<Invoice> invoices = invoices();
+        assertEquals(invoices.size(), 3);
+        final Invoice correction = invoices.get(2);
+        assertEquals(taxPlugin.invoiceIds, List.of(correction.getId()));
+
+        // [REGRESSION-1] The correction must not already be COMMITTED while the plugin is still computing its content
+        assertNotEquals(taxPlugin.persistedStatusWhenInvoked, InvoiceStatus.COMMITTED);
+
+        // The tax reversal and the plugin-assigned number are persisted on the correction
+        assertTrue(correction.getInvoiceItems().stream().anyMatch(i -> i.getInvoiceItemType() == InvoiceItemType.TAX &&
+                                                                       i.getAmount().compareTo(new BigDecimal("-1.00")) == 0 &&
+                                                                       recurringItem.getId().equals(i.getLinkedItemId())));
+        // [REGRESSION-2] The correction.getInvoiceNumber() return 3 instead of `invoiceSequenceNum`
+        assertEquals(correction.getInvoiceNumber(), Integer.valueOf(invoiceSequenceNum));
+
+        // The commercial content of the original invoice is unchanged (CBA_ADJ settle the reopened balance)
+        final Invoice refreshedOriginal = invoiceUserApi.getInvoice(original.getId(), callContext);
+        assertEquals(refreshedOriginal.getInvoiceItems().stream().filter(i -> i.getInvoiceItemType() != InvoiceItemType.CBA_ADJ).toList(), original.getInvoiceItems());
+    }
+
     @Test(groups = "slow")
     public void testVoidCommittedInvoiceIsRefusedWhenCommittedInvoicesAreImmutable() throws Exception {
         // Same setup as testVoidInvoice
@@ -520,6 +558,83 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         @Override
         public InvoiceGroupingResult getInvoiceGrouping(final Invoice invoice, final boolean dryRun, final Iterable<PluginProperty> properties, final InvoiceContext context) {
             addInvoiceIdNotExist(invoice);
+            return null;
+        }
+
+        @Override
+        public OnSuccessInvoiceResult onSuccessCall(final InvoiceContext context, final Iterable<PluginProperty> properties) {
+            return null;
+        }
+
+        @Override
+        public OnFailureInvoiceResult onFailureCall(final InvoiceContext context, final Iterable<PluginProperty> properties) {
+            return null;
+        }
+    }
+
+    // Returns a tax reversal and an INVOICE_SEQUENCE_NUMBER (same convention as TestWithInvoicePlugin#testCustomInvoiceNumber)
+    private final class TaxReversalInvoicePluginApi implements InvoicePluginApi {
+
+        private static final OSGIServiceDescriptor DESCRIPTOR = new OSGIServiceDescriptor() {
+            @Override
+            public String getPluginSymbolicName() {
+                return "TaxReversalInvoicePluginApi";
+            }
+
+            @Override
+            public String getPluginName() {
+                return "TaxReversalInvoicePluginApi";
+            }
+
+            @Override
+            public String getRegistrationName() {
+                return "TaxReversalInvoicePluginApi";
+            }
+        };
+
+        private final UUID taxedItemId;
+        private final BigDecimal taxAmount;
+        private final int invoiceSequenceNumber;
+        private final List<UUID> invoiceIds = new CopyOnWriteArrayList<>();
+        // Status of the invoice in the database when the plugin is invoked, null if not persisted yet
+        private InvoiceStatus persistedStatusWhenInvoked;
+
+        private TaxReversalInvoicePluginApi(final UUID taxedItemId, final BigDecimal taxAmount, final int invoiceSequenceNumber) {
+            this.taxedItemId = taxedItemId;
+            this.taxAmount = taxAmount;
+            this.invoiceSequenceNumber = invoiceSequenceNumber;
+        }
+
+        @Override
+        public PriorInvoiceResult priorCall(final InvoiceContext context, final Iterable<PluginProperty> properties) {
+            return null;
+        }
+
+        @Override
+        public AdditionalItemsResult getAdditionalInvoiceItems(final Invoice invoice, final boolean dryRun, final Iterable<PluginProperty> properties, final InvoiceContext context) {
+            invoiceIds.add(invoice.getId());
+            try {
+                persistedStatusWhenInvoked = invoiceUserApi.getInvoice(invoice.getId(), callContext).getStatus();
+            } catch (final InvoiceApiException e) {
+                assertEquals(e.getCode(), ErrorCode.INVOICE_NOT_FOUND.getCode());
+                persistedStatusWhenInvoked = null;
+            }
+            final InvoiceItem taxReversal = new TaxInvoiceItem(UUID.randomUUID(), invoice.getId(), invoice.getAccountId(), null, "VAT reversal", clock.getUTCToday(), taxAmount, invoice.getCurrency(), taxedItemId);
+            return new AdditionalItemsResult() {
+                @Override
+                public List<InvoiceItem> getAdditionalItems() {
+                    return List.of(taxReversal);
+                }
+
+                @Override
+                public Iterable<PluginProperty> getAdjustedPluginProperties() {
+                    return List.of(new PluginProperty("INVOICE_SEQUENCE_NUMBER", invoiceSequenceNumber, false));
+                }
+            };
+        }
+
+        @Override
+        public InvoiceGroupingResult getInvoiceGrouping(final Invoice invoice, final boolean dryRun, final Iterable<PluginProperty> properties, final InvoiceContext context) {
             return null;
         }
 
