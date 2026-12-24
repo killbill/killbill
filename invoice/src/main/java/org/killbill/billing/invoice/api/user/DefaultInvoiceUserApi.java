@@ -439,6 +439,9 @@ public class DefaultInvoiceUserApi implements InvoiceUserApi {
                     throw new InvoiceApiException(ErrorCode.CURRENCY_INVALID, currency, invoice.getCurrency());
                 }
 
+                if (!invoice.getAccountId().equals(accountId)) {
+                    throw new InvoiceApiException(ErrorCode.INVOICE_NOT_FOUND, invoiceId);
+                }
                 final InternalCallContext internalCallContext = internalCallContextFactory.createInternalCallContext(accountId, context);
                 // When COMMITTED invoices are immutable, the adjustment goes on a new invoice, linked to the original one through linkedItemId
                 final boolean adjustOnNewInvoice = invoice.getStatus() == InvoiceStatus.COMMITTED && invoiceConfig.isCommittedInvoiceImmutable(internalCallContext);
