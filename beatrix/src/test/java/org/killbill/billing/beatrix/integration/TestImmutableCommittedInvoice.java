@@ -316,6 +316,61 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
     }
 
+    // Example of https://github.com/killbill/killbill/issues/2393
+    @Test(groups = "slow")
+    public void testRefundWithMultipleItemAdjustmentsOnOneNewInvoice() throws Exception {
+        clock.setDay(new LocalDate(2012, 4, 1));
+        account = createAccountWithNonOsgiPaymentMethod(getAccountData(1));
+
+        // Invoice A: line X $60 and line Y $40, paid
+        final InvoiceItem chargeX = new ExternalChargeInvoiceItem(null, account.getId(), null, "X", clock.getUTCToday(), clock.getUTCToday(), new BigDecimal("60"), account.getCurrency(), null);
+        final InvoiceItem chargeY = new ExternalChargeInvoiceItem(null, account.getId(), null, "Y", clock.getUTCToday(), clock.getUTCToday(), new BigDecimal("40"), account.getCurrency(), null);
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        final List<InvoiceItem> charges = invoiceUserApi.insertExternalCharges(account.getId(), clock.getUTCToday(), List.of(chargeX, chargeY), true, null, callContext);
+        assertListenerStatus();
+        assertEquals(charges.size(), 2);
+        assertEquals(charges.get(0).getInvoiceId(), charges.get(1).getInvoiceId());
+        final Invoice original = invoiceUserApi.getInvoice(charges.get(0).getInvoiceId(), callContext);
+        assertEquals(original.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(original.getBalance().compareTo(BigDecimal.ZERO), 0);
+        final InvoiceItem itemX = original.getInvoiceItems().stream().filter(i -> i.getAmount().compareTo(new BigDecimal("60")) == 0).findFirst().orElseThrow();
+        final InvoiceItem itemY = original.getInvoiceItems().stream().filter(i -> i.getAmount().compareTo(new BigDecimal("40")) == 0).findFirst().orElseThrow();
+        final Payment payment = paymentApi.getPayment(original.getPayments().getFirst().getPaymentId(), false, false, List.of(), callContext);
+
+        // Refund $30 in one request, adjusting X by $20 and Y by $10
+        refundPaymentWithInvoiceItemAdjAndCheckForCompletion(account, payment, new BigDecimal("30"), account.getCurrency(),
+                                                             Map.of(itemX.getId(), new BigDecimal("20"),
+                                                                    itemY.getId(), BigDecimal.TEN),
+                                                             NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
+
+        // Exactly one new COMMITTED invoice B holding both ITEM_ADJ, linked to the original items
+        final List<Invoice> invoices = invoices();
+        assertEquals(invoices.size(), 2);
+        final Invoice correction = invoices.stream().filter(i -> !i.getId().equals(original.getId())).findFirst().orElseThrow();
+        assertEquals(correction.getStatus(), InvoiceStatus.COMMITTED);
+        invoiceChecker.checkInvoice(correction.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.ITEM_ADJ, new BigDecimal("-20")),
+                                                                             new ExpectedInvoiceItemCheck(InvoiceItemType.ITEM_ADJ, new BigDecimal("-10")),
+                                                                             new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, new BigDecimal("30"))));
+        final List<InvoiceItem> itemAdjs = correction.getInvoiceItems().stream().filter(i -> i.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ).toList();
+        assertEquals(itemAdjs.size(), 2);
+        for (final InvoiceItem itemAdj : itemAdjs) {
+            assertEquals(itemAdj.getCurrency(), account.getCurrency());
+            final UUID expectedLinkedItemId = itemAdj.getAmount().compareTo(new BigDecimal("-20")) == 0 ? itemX.getId() : itemY.getId();
+            assertEquals(itemAdj.getLinkedItemId(), expectedLinkedItemId);
+        }
+        assertEquals(correction.getBalance().compareTo(BigDecimal.ZERO), 0);
+
+        // Invoice A keeps its lines, the refund is recorded against it, and the credit settles the reopened balance
+        final Invoice refreshedOriginal = invoiceUserApi.getInvoice(original.getId(), callContext);
+        assertEquals(refreshedOriginal.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(refreshedOriginal.getInvoiceItems().stream().filter(i -> i.getInvoiceItemType() != InvoiceItemType.CBA_ADJ).toList(), original.getInvoiceItems());
+        assertEquals(refreshedOriginal.getRefundedAmount().compareTo(new BigDecimal("-30")), 0);
+        assertEquals(refreshedOriginal.getCreditedAmount().compareTo(new BigDecimal("-30")), 0);
+        assertEquals(refreshedOriginal.getBalance().compareTo(BigDecimal.ZERO), 0);
+        assertEquals(invoiceUserApi.getAccountBalance(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+        assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(BigDecimal.ZERO), 0);
+    }
+
     @Test(groups = "slow")
     public void testRefundWithItemAdjustmentCallsInvoicePluginsWithNewInvoice() throws Exception {
         final Invoice original = createPaidRecurringInvoice();
