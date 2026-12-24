@@ -113,11 +113,11 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      * @param transactionExternalKey    transaction refund externalKey
      * @param status                    invoice payment status
      * @param context                   the call callcontext
-     * @return the created invoice payment object associated with this refund
+     * @return the created invoice payment object associated with this refund, and the new invoice holding the item adjustments if any
      * @throws InvoiceApiException
      */
-    InvoicePaymentModelDao createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
-                                        String transactionExternalKey, InvoicePaymentStatus status, InternalCallContext context) throws InvoiceApiException;
+    InvoiceRefundResult createRefund(UUID paymentId, UUID paymentAttemptId, BigDecimal amount, boolean isInvoiceAdjusted, Map<UUID, BigDecimal> invoiceItemIdsWithAmounts,
+                                     String transactionExternalKey, InvoicePaymentStatus status, InternalCallContext context) throws InvoiceApiException;
 
     BigDecimal getRemainingAmountPaid(UUID invoicePaymentId, InternalTenantContext context);
 
@@ -146,6 +146,15 @@ public interface InvoiceDao extends EntityDao<InvoiceModelDao, Invoice, InvoiceA
      * @throws InvoiceApiException
      */
     InvoiceItemModelDao getCreditById(UUID creditId, InternalTenantContext context) throws InvoiceApiException;
+
+    /**
+     * Retrieve an invoice item of any type by id.
+     *
+     * @param invoiceItemId the invoice item id
+     * @return the invoice item
+     * @throws InvoiceApiException INVOICE_ITEM_NOT_FOUND if the item doesn't exist
+     */
+    InvoiceItemModelDao getInvoiceItemById(UUID invoiceItemId, InternalTenantContext context) throws InvoiceApiException;
 
     /**
      * Delete a CBA item.

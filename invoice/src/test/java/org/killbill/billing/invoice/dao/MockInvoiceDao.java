@@ -418,14 +418,19 @@ public class MockInvoiceDao extends MockEntityDaoBase<InvoiceModelDao, Invoice, 
     }
 
     @Override
+    public InvoiceItemModelDao getInvoiceItemById(final UUID invoiceItemId, final InternalTenantContext context) throws InvoiceApiException {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public BigDecimal getAccountCBA(final UUID accountId, final InternalTenantContext context) {
         return null;
     }
 
     @Override
-    public InvoicePaymentModelDao createRefund(final UUID paymentId, final UUID paymentAttemptId, final BigDecimal amount, final boolean isInvoiceAdjusted,
-                                               final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts, final String transactionExternalKey,
-                                               final InvoicePaymentStatus status, final InternalCallContext context)
+    public InvoiceRefundResult createRefund(final UUID paymentId, final UUID paymentAttemptId, final BigDecimal amount, final boolean isInvoiceAdjusted,
+                                            final Map<UUID, BigDecimal> invoiceItemIdsWithAmounts, final String transactionExternalKey,
+                                            final InvoicePaymentStatus status, final InternalCallContext context)
             throws InvoiceApiException {
         return null;
     }
