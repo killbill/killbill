@@ -187,12 +187,27 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
     @Test(groups = "slow")
     public void testFullAdjustmentThenCancellation() throws Exception {
         final Invoice original = createPaidRecurringInvoice();
-        adjust(original, null, NextEvent.INVOICE);
+        final InvoiceItem adjustment = adjust(original, null, NextEvent.INVOICE);
 
         busHandler.pushExpectedEvents(NextEvent.BLOCK, NextEvent.CANCEL, NextEvent.INVOICE);
         clock.addDays(10);
         entitlement.cancelEntitlementWithPolicyOverrideBillingPolicy(EntitlementActionPolicy.IMMEDIATE, BillingActionPolicy.IMMEDIATE, List.of(), callContext);
         assertListenerStatus();
+
+        assertEquals(invoices().size(), 4);
+        // The cancellation generates a new invoice with a zero amount repair of the cancelled period
+        final Invoice cancellation = invoices().get(3);
+        assertEquals(cancellation.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(cancellation.getBalance().compareTo(BigDecimal.ZERO), 0);
+        invoiceChecker.checkInvoice(cancellation.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(new LocalDate(2012, 5, 12), new LocalDate(2012, 6, 1), InvoiceItemType.REPAIR_ADJ, BigDecimal.ZERO)));
+        assertEquals(cancellation.getInvoiceItems().getFirst().getLinkedItemId(), original.getInvoiceItems().getFirst().getId());
+
+        // The correction invoice of the full adjustment isn't modified by the cancellation
+        final Invoice correction = invoiceUserApi.getInvoice(adjustment.getInvoiceId(), callContext);
+        assertEquals(correction.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(correction.getBalance().compareTo(BigDecimal.ZERO), 0);
+        invoiceChecker.checkInvoice(correction.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.ITEM_ADJ, new BigDecimal("-249.95")),
+                                                                             new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, new BigDecimal("249.95"))));
 
         // No additional credit for the cancelled part, as the item was fully adjusted
         checkOriginalUnchanged(original);
