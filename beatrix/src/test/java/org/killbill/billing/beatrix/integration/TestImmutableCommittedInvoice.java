@@ -218,16 +218,18 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
     public void testUnpaidAndDraftInvoices() throws Exception {
         clock.setDay(new LocalDate(2012, 4, 1));
         account = createAccount(getAccountData(1));
-        final InvoiceItem charge = new ExternalChargeInvoiceItem(null, account.getId(), null, "charge", clock.getUTCToday(), clock.getUTCToday(), new BigDecimal("100"), account.getCurrency(), null);
+        final InvoiceItem toCharge = new ExternalChargeInvoiceItem(null, account.getId(), null, "charge", clock.getUTCToday(), clock.getUTCToday(), new BigDecimal("100"), account.getCurrency(), null);
+        final List<InvoiceItem> charged = invoiceUserApi.insertExternalCharges(account.getId(), clock.getUTCToday(), List.of(toCharge), false, null, callContext);
 
         // DRAFT: the adjustment stays on the invoice
-        final Invoice draft = invoiceUserApi.getInvoice(invoiceUserApi.insertExternalCharges(account.getId(), clock.getUTCToday(), List.of(charge), false, null, callContext).get(0).getInvoiceId(), callContext);
+        final Invoice draft = invoiceUserApi.getInvoice(charged.getFirst().getInvoiceId(), callContext);
         assertEquals(adjust(draft, BigDecimal.TEN).getInvoiceId(), draft.getId());
 
         // COMMITTED and unpaid: the credit of the new invoice is used on the original one
         busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.INVOICE_PAYMENT_ERROR);
-        final InvoiceItem charge2 = new ExternalChargeInvoiceItem(null, account.getId(), null, "charge", clock.getUTCToday(), clock.getUTCToday(), new BigDecimal("100"), account.getCurrency(), null);
-        final Invoice committed = invoiceUserApi.getInvoice(invoiceUserApi.insertExternalCharges(account.getId(), clock.getUTCToday(), List.of(charge2), true, null, callContext).get(0).getInvoiceId(), callContext);
+        final InvoiceItem toCharge2 = new ExternalChargeInvoiceItem(null, account.getId(), null, "charge", clock.getUTCToday(), clock.getUTCToday(), new BigDecimal("100"), account.getCurrency(), null);
+        final List<InvoiceItem> chartedCommited = invoiceUserApi.insertExternalCharges(account.getId(), clock.getUTCToday(), List.of(toCharge2), true, null, callContext);
+        final Invoice committed = invoiceUserApi.getInvoice(chartedCommited.getFirst().getInvoiceId(), callContext);
         assertListenerStatus();
         assertEquals(committed.getStatus(), InvoiceStatus.COMMITTED);
         final InvoiceItem adjustment = adjust(committed, BigDecimal.TEN, NextEvent.INVOICE, NextEvent.INVOICE_ADJUSTMENT);
