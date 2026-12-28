@@ -139,6 +139,21 @@ public class TestKillBillCognitoRealm extends UtilTestSuiteNoDB {
     }
 
     @Test(groups = "fast")
+    public void testAudienceCardinality() {
+        // Singleton array is equivalent to a scalar audience
+        realm.getAuthenticationInfo(bearer(tokenWithRawAudience("\"" + AUD_PASSWORD + "\"")));
+        realm.getAuthenticationInfo(bearer(tokenWithRawAudience("[\"" + AUD_PASSWORD + "\"]")));
+        realm.getAuthenticationInfo(bearer(tokenWithRawAudience("[\"" + AUD_SSO + "\"]")));
+
+        assertRejected(tokenWithRawAudience(null));
+        assertRejected(tokenWithRawAudience("[]"));
+        assertRejected(tokenWithRawAudience("[\"other-client\"]"));
+        // Multiple audiences are rejected, even when one of them is accepted
+        assertRejected(tokenWithRawAudience("[\"" + AUD_PASSWORD + "\",\"other-client\"]"));
+        assertRejected(tokenWithRawAudience("[\"" + AUD_PASSWORD + "\",\"" + AUD_SSO + "\"]"));
+    }
+
+    @Test(groups = "fast")
     public void testRoleWithoutPermissions() {
         final AuthenticationInfo info = realm.getAuthenticationInfo(bearer(validToken().claim("custom:role", "readonly").compact()));
         Assert.assertFalse(realm.isPermitted(info.getPrincipals(), "account:create"));
@@ -469,6 +484,20 @@ public class TestKillBillCognitoRealm extends UtilTestSuiteNoDB {
                    .claim("email", "member@example.com")
                    .claim("custom:role", "billing")
                    .signWith(keyPair.getPrivate(), SignatureAlgorithm.RS256);
+    }
+
+    // The JWT builder only accepts a single String audience: write the payload by hand to control the aud shape
+    private String tokenWithRawAudience(final String rawAudienceJson) {
+        final long nowSeconds = clock.getUTCNow().getMillis() / 1000;
+        final String payload = "{\"iss\":\"" + ISSUER + "\"," +
+                               (rawAudienceJson == null ? "" : "\"aud\":" + rawAudienceJson + ",") +
+                               "\"sub\":\"0b1c2d3e-sub\",\"iat\":" + nowSeconds + ",\"exp\":" + (nowSeconds + 3600) + "," +
+                               "\"token_use\":\"id\",\"email\":\"member@example.com\",\"custom:role\":\"billing\"}";
+        return Jwts.builder()
+                   .setHeaderParam("kid", KID)
+                   .content(payload)
+                   .signWith(keyPair.getPrivate(), SignatureAlgorithm.RS256)
+                   .compact();
     }
 
     private void assertRejected(final String token) {
