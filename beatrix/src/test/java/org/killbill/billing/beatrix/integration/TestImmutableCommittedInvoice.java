@@ -472,31 +472,56 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
     }
 
     // https://github.com/killbill/killbill/pull/2399#discussion_r5027927429
+    // Imagine scenario:
+    // 1. Kill Bill generates Invoice A with a RECURRING item and a TAX item of 10.00.
+    // 2. Invoice A is COMMITTED.
+    // 3. One month later, Kill Bill generates Invoice B for the next billing period.
+    // 4. Due to a plugin bug, the invoice plugin returns a TAX item with:
+    //    - The same item ID as the TAX item on Invoice A.
+    //    - invoiceId = null.
+    //    - A different amount (12.00).
+    // 5. InvoicePluginDispatcher assigns Invoice B's ID to the returned item.
+    // 6. The immutability check passes because the item appears to belong to Invoice B.
+    // 7. DefaultInvoiceDao#createInvoices updates the existing TAX item by its item ID,
+    //    effectively modifying the already COMMITTED Invoice A.
+    //
+    // The test ensures that the operation is rejected, Invoice B is not persisted,
+    // and the TAX amount on Invoice A remains unchanged (10.00).
     @Test(groups = "slow")
     public void testPluginCannotUpdateTaxItemOfOtherCommittedInvoiceByReusingItsId() throws Exception {
         final Invoice original = createPaidRecurringInvoice();
         final InvoiceItem recurringItem = original.getInvoiceItems().getFirst();
 
-        // An earlier COMMITTED invoice with a TAX item (same setup as testNegativeTaxCorrectionOnNewInvoice)
-        final InvoiceItem input = new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null, "VAT correction", clock.getUTCToday(), new BigDecimal("-5.00"), account.getCurrency(), recurringItem.getId());
-        busHandler.pushExpectedEvents(NextEvent.INVOICE);
-        final InvoiceItem committedTaxItem = invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(), List.of(input), true, null, callContext).getFirst();
+        final BigDecimal originalTaxAmount = new BigDecimal("10.00");
+        final InvoiceItem input = new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null,
+                                                     "VAT", clock.getUTCToday(), originalTaxAmount,
+                                                     account.getCurrency(), recurringItem.getId());
+
+        // Only set `NextEvent.INVOICE` causing test fails, because, the positive TAX amount creates an outstanding
+        // invoice balance, and/or triggering automatic payment collection, etc.
+        busHandler.pushExpectedEvents(NextEvent.INVOICE,
+                                      NextEvent.PAYMENT,
+                                      NextEvent.INVOICE_PAYMENT);
+        final InvoiceItem committedTaxItem = invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(),
+                                                                           List.of(input), true, null, callContext).getFirst();
         assertListenerStatus();
+
         final UUID committedTaxInvoiceId = committedTaxItem.getInvoiceId();
-        assertEquals(invoiceUserApi.getInvoice(committedTaxInvoiceId, callContext).getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(invoiceUserApi.getInvoice(committedTaxInvoiceId, callContext).getStatus(),
+                     InvoiceStatus.COMMITTED);
 
         final int invoiceCount = invoices().size();
 
-        // The plugin tries to change the COMMITTED TAX item above from -5.00 to -6.00 by returning an item with the same id and no invoiceId.
-        // Without a check on the stored item, the plugin item would be attached to the invoice being generated, and
-        // DefaultInvoiceDao#createInvoices would then update the stored item by id, modifying the earlier COMMITTED invoice.
-        // InvoicePluginDispatcher#checkOtherCommittedInvoiceNotModified must look up where that id is stored and refuse.
         final RecordingInvoicePluginApi recordingInvoicePlugin = new RecordingInvoicePluginApi();
-        final BigDecimal directlyModifiedTaxItemValueByPlugin = new BigDecimal("-6.00");
-        recordingInvoicePlugin.additionalItems = List.of(new TaxInvoiceItem(committedTaxItem.getId(), null, account.getId(), null, "VAT correction", committedTaxItem.getStartDate(), directlyModifiedTaxItemValueByPlugin, account.getCurrency(), recurringItem.getId()));
+        final BigDecimal modifiedTaxAmount = new BigDecimal("12.00");
+
+        recordingInvoicePlugin.additionalItems = List.of(
+                new TaxInvoiceItem(committedTaxItem.getId(), null, account.getId(), null,
+                                   "VAT", committedTaxItem.getStartDate(), modifiedTaxAmount,
+                                   account.getCurrency(), recurringItem.getId()));
+
         invoicePluginRegistry.registerService(RecordingInvoicePluginApi.DESCRIPTOR, recordingInvoicePlugin);
         try {
-            // Next period: recurring invoice generation calls the plugin, gets INVOICE_ALREADY_COMMITTED and parks the account (TAG)
             busHandler.pushExpectedEvents(NextEvent.TAG);
             clock.addMonths(1);
             assertListenerStatus();
@@ -504,10 +529,9 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
             invoicePluginRegistry.unregisterService(RecordingInvoicePluginApi.DESCRIPTOR.getRegistrationName());
         }
 
-        // No invoice was generated, and the earlier COMMITTED invoice still has exactly its TAX -5.00 and CBA_ADJ 5.00 items
         assertEquals(invoices().size(), invoiceCount);
-        invoiceChecker.checkInvoice(committedTaxInvoiceId, callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.TAX, new BigDecimal("-5.00")),
-                                                                                new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, new BigDecimal("5.00"))));
+        invoiceChecker.checkInvoice(committedTaxInvoiceId, callContext,
+                                    List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.TAX, originalTaxAmount)));
     }
 
 
