@@ -243,6 +243,15 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         final Invoice original = createPaidRecurringInvoice();
         final InvoiceItem recurringItem = original.getInvoiceItems().get(0);
 
+        // Pass original invoice to the tax item
+        final InvoiceItem invalidInput =  new TaxInvoiceItem(UUID.randomUUID(), original.getId(), account.getId(), null, "VAT correction", clock.getUTCToday(), new BigDecimal("-5.00"), account.getCurrency(), recurringItem.getId());
+        try {
+            invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(), List.of(invalidInput), true, null, callContext);
+            Assert.fail("Should not add a TAX item to a COMMITTED invoice");
+        } catch (final InvoiceApiException e) {
+            assertEquals(e.getCode(), ErrorCode.INVOICE_ALREADY_COMMITTED.getCode());
+        }
+
         // No invoiceId: the correction goes on a new invoice, linked to the taxed item
         final InvoiceItem input = new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null, "VAT correction", clock.getUTCToday(), new BigDecimal("-5.00"), account.getCurrency(), recurringItem.getId());
         busHandler.pushExpectedEvents(NextEvent.INVOICE);
