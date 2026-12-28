@@ -535,7 +535,8 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
     }
 
 
-    // https://github.com/killbill/killbill/pull/2399#discussion_r5027927484
+    // https://github.com/killbill/killbill/pull/2399#discussion_r5027927484.
+    // Reported as : https://github.com/killbill/killbill/issues/2402
     @Test(groups = "slow", enabled = false)
     public void testRefundCorrectionInvoiceIsPersistedAfterInvoicePlugins() throws Exception {
         final Invoice original = createPaidRecurringInvoice();
