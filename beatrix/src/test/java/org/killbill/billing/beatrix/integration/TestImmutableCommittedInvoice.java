@@ -424,6 +424,18 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
     }
 
     // https://github.com/killbill/killbill/pull/2399#discussion_r5027927463
+    // Imagine scenario:
+    // 1. Refund called
+    // 2. Get success confirmation from payment provider
+    // 3. `invoiceInternalApi.recordRefund()` success.
+    // 4. At this point, Kill Bill crash when trying to do DefaultControlCompleted#enteringState
+    //
+    // Later, janitor calls `invoiceInternalApi.recordRefund()`. In test below, it is simulated as:
+    // ```
+    // invoiceInternalApi.recordRefund(payment.getId(), refundAttempt.getId(), BigDecimal.TEN, true, itemAdjustments, refund.getExternalKey(),
+    //                                            InvoicePaymentStatus.SUCCESS, internalCallContextFactory.createInternalCallContext(account.getId(), callContext));
+    // ```
+    // it passed original invoice (instead of correction invoice) to invoice plugin.
     @Test(groups = "slow", enabled = false)
     public void testReplayedRefundWithItemAdjustmentCallsInvoicePluginsWithNewInvoice() throws Exception {
         final Invoice original = createPaidRecurringInvoice();
@@ -447,14 +459,6 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         final RecordingInvoicePluginApi recordingInvoicePlugin = new RecordingInvoicePluginApi();
         invoicePluginRegistry.registerService(RecordingInvoicePluginApi.DESCRIPTOR, recordingInvoicePlugin);
         try {
-            // Simulates the Janitor replaying the refund:
-            // - The refund creates a payment attempt in state INIT
-            // - onSuccessCall calls invoiceApi.recordRefund(...) (refund + correction invoice are committed)
-            // - DefaultControlCompleted.enteringState then moves the attempt to SUCCESS; if Kill Bill crashes before that, the attempt stays INIT
-            //
-            // Later the Janitor:
-            // - IncompletePaymentAttemptTask finds the attempt still in INIT
-            // - completeRun replays only the plugin callbacks, so recordRefund runs again with the same external key, like below:
             invoiceInternalApi.recordRefund(payment.getId(), refundAttempt.getId(), BigDecimal.TEN, true, itemAdjustments, refund.getExternalKey(),
                                             InvoicePaymentStatus.SUCCESS, internalCallContextFactory.createInternalCallContext(account.getId(), callContext));
         } finally {
