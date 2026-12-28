@@ -17,15 +17,18 @@
 
 package org.killbill.billing.invoice.usage;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -41,10 +44,12 @@ import org.killbill.billing.invoice.api.InvoiceApiException;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.generator.InvoiceItemGenerator.InvoiceItemGeneratorLogger;
 import org.killbill.billing.invoice.generator.InvoiceWithMetadata.TrackingRecordId;
+import org.killbill.billing.invoice.usage.ContiguousIntervalUsageInArrear.RolledUpUnitsWithTracking;
 import org.killbill.billing.invoice.usage.ContiguousIntervalUsageInArrear.UsageInArrearItemsAndNextNotificationDate;
 import org.killbill.billing.junction.BillingEvent;
 import org.killbill.billing.subscription.api.SubscriptionBaseTransitionType;
 import org.killbill.billing.usage.api.RawUsageRecord;
+import org.killbill.billing.usage.api.RolledUpUnit;
 import org.killbill.commons.utils.annotation.VisibleForTesting;
 import org.killbill.billing.util.config.definition.InvoiceConfig;
 import org.killbill.billing.util.config.definition.InvoiceConfig.UsageDetailMode;
@@ -144,9 +149,15 @@ public class SubscriptionUsageInArrear {
                                                                   .filter(input -> input.getSubscriptionId().equals(subscriptionId))
                                                                   .sorted(RAW_USAGE_DATE_COMPARATOR)
                                                                   .collect(Collectors.toUnmodifiableList());
+        final Map<ContiguousIntervalUsageInArrear, RolledUpUnitsWithTracking> rolledUpUsagePerInterval = new LinkedHashMap<>();
+        for (final ContiguousIntervalUsageInArrear usageInterval : usageIntervals) {
+            rolledUpUsagePerInterval.put(usageInterval, usageInterval.getRolledUpUsageIfAny(rawSubscriptionUsage));
+        }
+        mergeSameDayUsagePeriods(rolledUpUsagePerInterval);
+
         final SubscriptionUsageInArrearItemsAndNextNotificationDate result = new SubscriptionUsageInArrearItemsAndNextNotificationDate();
         for (final ContiguousIntervalUsageInArrear usageInterval : usageIntervals) {
-            final UsageInArrearItemsAndNextNotificationDate newItemsWithDetailsAndDate = usageInterval.computeMissingItemsAndNextNotificationDate(rawSubscriptionUsage, existingTrackingIds, existingUsage, isDryRun);
+            final UsageInArrearItemsAndNextNotificationDate newItemsWithDetailsAndDate = usageInterval.computeMissingItemsAndNextNotificationDate(rolledUpUsagePerInterval.get(usageInterval), existingTrackingIds, existingUsage, isDryRun);
 
             // For debugging purposes
             invoiceItemGeneratorLogger.append(usageInterval, newItemsWithDetailsAndDate.getInvoiceItems());
@@ -155,6 +166,74 @@ public class SubscriptionUsageInArrear {
             result.addTrackingIds(newItemsWithDetailsAndDate.getTrackingIds());
         }
         return result;
+    }
+
+    /**
+     * Usage invoice items only record the (local) start and end dates of the period they bill. When a subscription has several usage periods
+     * for the same usage section on the same day (e.g. its plan was changed away and back on that day), the items billed for these periods cannot
+     * be told apart: each period sees the items of all of them as its own (see ContiguousIntervalUsageInArrear#getBilledItems), which leads to
+     * under-billing, or to an ILLEGAL INVOICING STATE on every subsequent invoice run for the account.
+     *
+     * Such same-day periods are therefore billed together: their usage is merged into the latest one, which is reconciled against all the items
+     * already billed for that usage section and day, and the other ones are dropped.
+     */
+    @VisibleForTesting
+    void mergeSameDayUsagePeriods(final Map<ContiguousIntervalUsageInArrear, RolledUpUnitsWithTracking> rolledUpUsagePerInterval) {
+        final UsageClockUtil usageClockUtil = new UsageClockUtil(invoiceConfig);
+
+        final Map<SameDayUsageKey, List<Entry<ContiguousIntervalUsageInArrear, RolledUpUsageWithMetadata>>> sameDayPeriods = new LinkedHashMap<>();
+        for (final Entry<ContiguousIntervalUsageInArrear, RolledUpUnitsWithTracking> entry : rolledUpUsagePerInterval.entrySet()) {
+            if (entry.getValue() == null) {
+                continue;
+            }
+            for (final RolledUpUsageWithMetadata ru : entry.getValue().getUsage()) {
+                final LocalDate startDate = usageClockUtil.toLocalDate(ru.getStart(), internalTenantContext);
+                final LocalDate endDate = usageClockUtil.toLocalDate(ru.getEnd(), internalTenantContext);
+                if (startDate.compareTo(endDate) == 0) {
+                    final SameDayUsageKey key = new SameDayUsageKey(entry.getKey().getUsage().getName(), ru.getCatalogEffectiveDate(), startDate);
+                    sameDayPeriods.computeIfAbsent(key, k -> new ArrayList<>()).add(Map.entry(entry.getKey(), ru));
+                }
+            }
+        }
+
+        for (final List<Entry<ContiguousIntervalUsageInArrear, RolledUpUsageWithMetadata>> periods : sameDayPeriods.values()) {
+            // A given interval has at most one usage period per day: only periods from different intervals collide
+            if (periods.stream().map(Entry::getKey).distinct().count() < 2) {
+                continue;
+            }
+
+            final Entry<ContiguousIntervalUsageInArrear, RolledUpUsageWithMetadata> latest = periods.stream()
+                                                                                                  .max(Comparator.comparing(period -> period.getValue().getStart()))
+                                                                                                  .get();
+            final Map<String, BigDecimal> mergedAmounts = new LinkedHashMap<>();
+            for (final Entry<ContiguousIntervalUsageInArrear, RolledUpUsageWithMetadata> period : periods) {
+                for (final RolledUpUnit rolledUpUnit : period.getValue().getRolledUpUnits()) {
+                    mergedAmounts.put(rolledUpUnit.getUnitType(), latest.getKey().computeUpdatedAmount(mergedAmounts.get(rolledUpUnit.getUnitType()), rolledUpUnit.getAmount()));
+                }
+            }
+            final List<RolledUpUnit> mergedUnits = mergedAmounts.entrySet()
+                                                                .stream()
+                                                                .map(e -> new DefaultRolledUpUnit(e.getKey(), e.getValue()))
+                                                                .collect(Collectors.toList());
+            final RolledUpUsageWithMetadata merged = new DefaultRolledUpUsageWithMetadata(subscriptionId,
+                                                                                          latest.getValue().getStart(),
+                                                                                          latest.getValue().getEnd(),
+                                                                                          mergedUnits,
+                                                                                          latest.getValue().getCatalogEffectiveDate());
+
+            for (final Entry<ContiguousIntervalUsageInArrear, RolledUpUsageWithMetadata> period : periods) {
+                final RolledUpUnitsWithTracking current = rolledUpUsagePerInterval.get(period.getKey());
+                final List<RolledUpUsageWithMetadata> updatedUsage = new ArrayList<>();
+                for (final RolledUpUsageWithMetadata ru : current.getUsage()) {
+                    if (ru != period.getValue()) {
+                        updatedUsage.add(ru);
+                    } else if (period == latest) {
+                        updatedUsage.add(merged);
+                    }
+                }
+                rolledUpUsagePerInterval.put(period.getKey(), new RolledUpUnitsWithTracking(updatedUsage, current.getTrackingIds()));
+            }
+        }
     }
 
     @VisibleForTesting
@@ -312,6 +391,38 @@ public class SubscriptionUsageInArrear {
             int result = usageName != null ? usageName.hashCode() : 0;
             result = 31 * result + (catalogVersion != null ? catalogVersion.hashCode() : 0);
             return result;
+        }
+    }
+
+    private static class SameDayUsageKey {
+
+        private final String usageName;
+        private final Long catalogVersionMillis;
+        private final LocalDate day;
+
+        public SameDayUsageKey(final String usageName, final DateTime catalogVersion, final LocalDate day) {
+            this.usageName = usageName;
+            this.catalogVersionMillis = catalogVersion != null ? catalogVersion.getMillis() : null;
+            this.day = day;
+        }
+
+        @Override
+        public boolean equals(final Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (o == null || getClass() != o.getClass()) {
+                return false;
+            }
+            final SameDayUsageKey that = (SameDayUsageKey) o;
+            return Objects.equals(usageName, that.usageName) &&
+                   Objects.equals(catalogVersionMillis, that.catalogVersionMillis) &&
+                   Objects.equals(day, that.day);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(usageName, catalogVersionMillis, day);
         }
     }
 

@@ -272,15 +272,26 @@ public abstract class ContiguousIntervalUsageInArrear {
                                                                                                 final Set<TrackingRecordId> allExistingTrackingIds,
                                                                                                 final List<InvoiceItem> existingUsage,
                                                                                                 final boolean isDryRun) throws CatalogApiException, InvoiceApiException {
+        return computeMissingItemsAndNextNotificationDate(getRolledUpUsageIfAny(rawSubscriptionUsage), allExistingTrackingIds, existingUsage, isDryRun);
+    }
+
+    /**
+     * Same as above, for usage that has already been rolled up by {@link #getRolledUpUsageIfAny(List)}.
+     *
+     * @param allUsageWithTracking the rolled up usage for this interval, or null if there is no usage period to bill
+     */
+    UsageInArrearItemsAndNextNotificationDate computeMissingItemsAndNextNotificationDate(@Nullable final RolledUpUnitsWithTracking allUsageWithTracking,
+                                                                                         final Set<TrackingRecordId> allExistingTrackingIds,
+                                                                                         final List<InvoiceItem> existingUsage,
+                                                                                         final boolean isDryRun) throws CatalogApiException, InvoiceApiException {
         Preconditions.checkState(isBuilt.get(), "#computeMissingItemsAndNextNotificationDate(): isBuilt");
 
-        if (transitionTimes.size() < 2) {
+        if (allUsageWithTracking == null) {
             return new UsageInArrearItemsAndNextNotificationDate(Collections.emptyList(), Collections.emptySet(), computeNextNotificationDate());
         }
 
         final List<InvoiceItem> result = new LinkedList<>();
 
-        final RolledUpUnitsWithTracking allUsageWithTracking = getRolledUpUsage(rawSubscriptionUsage);
         final List<RolledUpUsageWithMetadata> allUsage = allUsageWithTracking.getUsage();
 
         final Set<TrackingRecordId> allTrackingIds = allUsageWithTracking.getTrackingIds();
@@ -386,6 +397,15 @@ public abstract class ContiguousIntervalUsageInArrear {
         return result;
     }
     
+    /**
+     * @return the rolled up usage for this interval, or null if this interval has no usage period to bill yet
+     */
+    @Nullable
+    RolledUpUnitsWithTracking getRolledUpUsageIfAny(final List<RawUsageRecord> rawSubscriptionUsage) throws InvoiceApiException {
+        Preconditions.checkState(isBuilt.get(), "#getRolledUpUsageIfAny(): isBuilt");
+        return transitionTimes.size() < 2 ? null : getRolledUpUsage(rawSubscriptionUsage);
+    }
+
     @VisibleForTesting
     RolledUpUnitsWithTracking getRolledUpUsage(final List<RawUsageRecord> rawSubscriptionUsage) throws InvoiceApiException {
 
@@ -536,7 +556,7 @@ public abstract class ContiguousIntervalUsageInArrear {
      * @param newAmount
      * @return
      */
-    private BigDecimal computeUpdatedAmount(@Nullable BigDecimal currentAmount, @Nullable BigDecimal newAmount) {
+    BigDecimal computeUpdatedAmount(@Nullable BigDecimal currentAmount, @Nullable BigDecimal newAmount) {
         currentAmount = currentAmount == null ? BigDecimal.ZERO : currentAmount;
         newAmount = newAmount == null ? BigDecimal.ZERO : newAmount;
 
@@ -591,6 +611,8 @@ public abstract class ContiguousIntervalUsageInArrear {
                 return false;
             }
 
+            // Note that several same-day periods for this usage section would all see the same items, which is why
+            // SubscriptionUsageInArrear#mergeSameDayUsagePeriods bills such periods together
             return usageInput.getUsageName().equals(usage.getName()) &&
                    usageInput.getStartDate().compareTo(startDate) >= 0 &&
                    usageInput.getEndDate().compareTo(endDate) <= 0;
