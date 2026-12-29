@@ -290,7 +290,7 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         final InvoiceItem taxItem = result.getFirst();
         assertEquals(taxItem.getInvoiceItemType(), InvoiceItemType.TAX);
         assertEquals(taxItem.getAmount().compareTo(new BigDecimal("-5.00")), 0);
-        assertEquals(taxItem.getLinkedItemId(), originalTax.getLinkedItemId());
+        assertEquals(taxItem.getLinkedItemId(), charged.getId());
         assertNotEquals(taxItem.getInvoiceId(), originalInvoiceId);
 
         // The original invoice is unchanged
