@@ -238,46 +238,75 @@ public class TestImmutableCommittedInvoice extends TestIntegrationBase {
         assertTrue(invoiceUserApi.getInvoice(committed.getId(), callContext).getInvoiceItems().stream().noneMatch(item -> item.getInvoiceItemType() == InvoiceItemType.ITEM_ADJ));
     }
 
+    // https://github.com/killbill/killbill/pull/2399#discussion_r5076309524
+    // the scenario should be: You have a 1st invoice that includes a (positive) tax item. Then, we want to modify
+    // (lower) the tax item and so in compliance mode this means creating a new invoice with a tax item with
+    // `linked_item_id` pointing to original item. Both tax items (positive) from first invoice and negative from
+    // second invoice use linked_item_id pointing to original item.
     @Test(groups = "slow")
     public void testNegativeTaxCorrectionOnNewInvoice() throws Exception {
-        final Invoice original = createPaidRecurringInvoice();
-        final InvoiceItem recurringItem = original.getInvoiceItems().get(0);
+        clock.setDay(new LocalDate(2012, 4, 1));
+        account = createAccountWithNonOsgiPaymentMethod(getAccountData(1));
 
-        // Pass original invoice to the tax item
-        final InvoiceItem invalidInput =  new TaxInvoiceItem(UUID.randomUUID(), original.getId(), account.getId(), null, "VAT correction", clock.getUTCToday(), new BigDecimal("-5.00"), account.getCurrency(), recurringItem.getId());
-        try {
-            invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(), List.of(invalidInput), true, null, callContext);
-            Assert.fail("Should not add a TAX item to a COMMITTED invoice");
-        } catch (final InvoiceApiException e) {
-            assertEquals(e.getCode(), ErrorCode.INVOICE_ALREADY_COMMITTED.getCode());
-        }
+        // Create a DRAFT invoice with an external charge of 100.00
+        final InvoiceItem toCharge = new ExternalChargeInvoiceItem(null, account.getId(), null, "charge",
+                                                                   clock.getUTCToday(), clock.getUTCToday(),
+                                                                   new BigDecimal("100.00"), account.getCurrency(), null);
+        final InvoiceItem charged = invoiceUserApi.insertExternalCharges(account.getId(), clock.getUTCToday(),
+                                                                         List.of(toCharge), false, null, callContext).getFirst();
+        final UUID originalInvoiceId = charged.getInvoiceId();
 
-        // No invoiceId: the correction goes on a new invoice, linked to the taxed item
-        final InvoiceItem input = new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null, "VAT correction", clock.getUTCToday(), new BigDecimal("-5.00"), account.getCurrency(), recurringItem.getId());
+        // Add a positive TAX item to the same DRAFT invoice
+        final InvoiceItem tax = new TaxInvoiceItem(UUID.randomUUID(), originalInvoiceId, account.getId(), null,
+                                                   "VAT", clock.getUTCToday(), new BigDecimal("10.00"),
+                                                   account.getCurrency(), charged.getId());
+        final InvoiceItem originalTax = invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(),
+                                                                      List.of(tax), false, null, callContext).getFirst();
+
+        assertEquals(originalTax.getInvoiceId(), originalInvoiceId);
+        assertEquals(originalTax.getLinkedItemId(), charged.getId());
+
+        // Commit the invoice and collect payment
+        busHandler.pushExpectedEvents(NextEvent.INVOICE, NextEvent.PAYMENT, NextEvent.INVOICE_PAYMENT);
+        invoiceUserApi.commitInvoice(originalInvoiceId, callContext);
+        assertListenerStatus();
+
+        final Invoice original = invoiceUserApi.getInvoice(originalInvoiceId, callContext);
+        assertEquals(original.getStatus(), InvoiceStatus.COMMITTED);
+        assertEquals(original.getBalance().compareTo(BigDecimal.ZERO), 0);
+
+        // Correct the overcharged tax by creating a new invoice.
+        // Both TAX items are linked to the same original charge.
+        final InvoiceItem input = new TaxInvoiceItem(UUID.randomUUID(), null, account.getId(), null,
+                                                     "VAT correction", clock.getUTCToday(), new BigDecimal("-5.00"),
+                                                     account.getCurrency(), charged.getId());
+
         busHandler.pushExpectedEvents(NextEvent.INVOICE);
-        final List<InvoiceItem> result = invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(), List.of(input), true, null, callContext);
+        final List<InvoiceItem> result = invoiceUserApi.insertTaxItems(account.getId(), clock.getUTCToday(),
+                                                                       List.of(input), true, null, callContext);
         assertListenerStatus();
         assertEquals(result.size(), 1);
 
-        final InvoiceItem taxItem = result.get(0);
+        final InvoiceItem taxItem = result.getFirst();
         assertEquals(taxItem.getInvoiceItemType(), InvoiceItemType.TAX);
-        // Negative tax item
         assertEquals(taxItem.getAmount().compareTo(new BigDecimal("-5.00")), 0);
-        // Keep linked item
-        assertEquals(taxItem.getLinkedItemId(), recurringItem.getId());
-        assertNotEquals(taxItem.getInvoiceId(), original.getId());
+        assertEquals(taxItem.getLinkedItemId(), originalTax.getLinkedItemId());
+        assertNotEquals(taxItem.getInvoiceId(), originalInvoiceId);
 
         // The original invoice is unchanged
-        assertEquals(invoices().size(), 3);
-        assertEquals(invoiceUserApi.getInvoice(original.getId(), callContext).getStatus(), InvoiceStatus.COMMITTED);
-        checkOriginalUnchanged(original);
+        assertEquals(invoices().size(), 2);
+        invoiceChecker.checkInvoice(originalInvoiceId, callContext,
+                                    List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.EXTERNAL_CHARGE, new BigDecimal("100.00")),
+                                            new ExpectedInvoiceItemCheck(InvoiceItemType.TAX, new BigDecimal("10.00"))));
 
-        // The negative amount of the new invoice is converted to account credit
+        // The negative tax amount is converted to account credit
         final Invoice correction = invoiceUserApi.getInvoice(taxItem.getInvoiceId(), callContext);
         assertEquals(correction.getStatus(), InvoiceStatus.COMMITTED);
         assertEquals(correction.getBalance().compareTo(BigDecimal.ZERO), 0);
-        invoiceChecker.checkInvoice(correction.getId(), callContext, List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.TAX, new BigDecimal("-5.00")),
-                                                                             new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, new BigDecimal("5.00"))));
+        invoiceChecker.checkInvoice(correction.getId(), callContext,
+                                    List.of(new ExpectedInvoiceItemCheck(InvoiceItemType.TAX, new BigDecimal("-5.00")),
+                                            new ExpectedInvoiceItemCheck(InvoiceItemType.CBA_ADJ, new BigDecimal("5.00"))));
+
         assertEquals(invoiceUserApi.getAccountCBA(account.getId(), callContext).compareTo(new BigDecimal("5.00")), 0);
     }
 
